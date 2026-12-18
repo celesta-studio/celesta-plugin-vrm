@@ -2178,6 +2178,9 @@ mod tests {
                 .as_array_mut()
                 .unwrap()
                 .push("EXT_texture_webp".into());
+            // Required too, as a file with no fallback image lists it:
+            // `gltf`'s `allow_empty_texture` feature accepts it.
+            root["extensionsRequired"] = json!(["EXT_texture_webp"]);
         });
         let file = path(&materials, 1);
         assert_eq!(

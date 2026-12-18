@@ -210,18 +210,23 @@ impl<T: Key> Channel<T> {
     fn sample(&self, seconds: f64) -> T {
         let times = &self.times;
         let last = times.len() - 1;
+        // The keys are `f32`: a time that rounds to a key has reached it,
+        // so frame 3 at 30 fps (0.1 s) reaches a key stored as 0.1f32
+        // (0.10000000149…) rather than a `STEP` holding the key before.
+        let at = seconds as f32;
         // Before the first key (or at no time at all), the first value;
         // from the last, the last: the keys themselves, never a blend.
-        if seconds.is_nan() || seconds <= f64::from(times[0]) {
+        if seconds.is_nan() || at <= times[0] {
             return self.value(0);
         }
-        if seconds >= f64::from(times[last]) {
+        if at >= times[last] {
             return self.value(last);
         }
-        // times[k] ≤ seconds < times[k + 1], times rising.
-        let k = times.partition_point(|&time| f64::from(time) <= seconds) - 1;
+        // times[k] ≤ at < times[k + 1], times rising.
+        let k = times.partition_point(|&time| time <= at) - 1;
         let (t0, t1) = (f64::from(times[k]), f64::from(times[k + 1]));
-        let s = ((seconds - t0) / (t1 - t0)) as f32;
+        // A time a hair before times[k] in `f64` is at it, not before.
+        let s = ((seconds - t0) / (t1 - t0)).clamp(0.0, 1.0) as f32;
         match self.interpolation {
             Interpolation::Step => self.value(k),
             Interpolation::Linear => self.value(k).linear(self.value(k + 1), s),
@@ -1015,6 +1020,27 @@ mod tests {
         assert_eq!(clip(&still).sample(0.5).hips, None);
         let hips = clip_at(&still);
         assert!(near(hips, Vec3::new(0.0, 0.9, 0.0)), "{hips}");
+    }
+
+    #[test]
+    fn a_step_key_is_reached_at_its_f32_time() {
+        // A key at frame 3 of a 30 fps clip is stored as 0.1f32, a little
+        // after 0.1: the export's frame 3 (3.0 / 30.0) still reaches it.
+        let channel = Channel {
+            interpolation: Interpolation::Step,
+            times: vec![0.0, 3.0 / 30.0, 1.0],
+            values: vec![0.0_f32, 1.0, 2.0],
+        };
+        assert!(f64::from(3.0_f32 / 30.0) > 3.0 / 30.0);
+        assert_eq!(channel.sample(3.0 / 30.0), 1.0);
+        assert_eq!(channel.sample(2.0 / 30.0), 0.0);
+        assert_eq!(channel.sample(0.0999), 0.0);
+        let linear = Channel {
+            interpolation: Interpolation::Linear,
+            ..channel
+        };
+        assert_eq!(linear.sample(3.0 / 30.0), 1.0);
+        assert_eq!(linear.sample(0.55), 1.5);
     }
 
     #[test]
