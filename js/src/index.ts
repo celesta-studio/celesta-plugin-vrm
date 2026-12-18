@@ -1,5 +1,5 @@
-// The VRM plugin's components, imported by entries as `@celesta-plugin/celesta-studio.vrm`.
-// `<Vrm>` puts one layer in the scene: plugin content for plugin `celesta-studio.vrm`, which
+// The VRM plugin's components, imported by entries as `@celesta-plugin/vrm`.
+// `<Vrm>` puts one layer in the scene: plugin content for plugin `vrm`, which
 // the plugin's process (src/) turns into a 3D scene of the avatar.
 // The layer is as many pixels as `width` and `height` say (default
 // 1920x1080); Celesta draws the scene at the layer's density, so a smaller
@@ -279,7 +279,7 @@ export function Vrm(props: VrmProps): React.ReactElement {
 }
 
 /**
- * The `<PluginLayer>` it renders: the common props, plugin `celesta-studio.vrm`, the `.vrm`
+ * The `<PluginLayer>` it renders: the common props, plugin `vrm`, the `.vrm`
  * as asset `model` and each motion's `.vrma` as asset `motion<i>`, the time,
  * and `vrmData` (JSON, though its interfaces do not say so).
  *
@@ -300,7 +300,7 @@ export function vrmElementProps(props: VrmProps, frame: number, fps: number, mem
   ];
   return {
     ...(rest as Omit<PluginLayerProps, 'plugin'>),
-    plugin: 'celesta-studio.vrm',
+    plugin: 'vrm',
     assets: { model: props.src, ...motionClips(motions) },
     time: frame / fps,
     // A member with nothing to say sends no data, as a layer always sends its canvas.

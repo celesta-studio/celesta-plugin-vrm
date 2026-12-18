@@ -226,7 +226,7 @@ test('element_props_keep_only_the_common_ones', () => {
   };
   const element = vrmElementProps(props, 45, 30);
   assert.deepEqual(Object.keys(element).sort(), ['assets', 'data', 'id', 'plugin', 'scale', 'time', 'x']);
-  assert.equal(element.plugin, 'celesta-studio.vrm');
+  assert.equal(element.plugin, 'vrm');
   assert.deepEqual(element.assets, { model: src });
   // Motions add their clips, by asset name, for the layer to resolve.
   const moving = vrmElementProps({ ...props, motions: [{ src: './idle.vrma' }] }, 45, 30);
@@ -265,7 +265,7 @@ test('the_layer_is_plugin_vrm_with_the_model_asset', () => {
   assert.equal(scene.layers.length, 1);
   assert.deepEqual(scene.layers[0].content, {
     type: 'plugin',
-    plugin: 'celesta-studio.vrm',
+    plugin: 'vrm',
     assets: { model: { id: './a.vrm', location: { type: 'file', path: './a.vrm' } } },
     time: 0.5,
     data: { canvas: [960, 540], camera: 'bust' },
@@ -486,7 +486,7 @@ test('in_a_space_the_avatar_is_a_member_with_a_placement', () => {
   // The space sets the canvas, and the avatar offers nothing it was not asked to.
   assert.deepEqual(member.content, {
     type: 'plugin',
-    plugin: 'celesta-studio.vrm',
+    plugin: 'vrm',
     assets: { model: { id: './a.vrm', location: { type: 'file', path: './a.vrm' } } },
     time: 0.5,
   });

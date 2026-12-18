@@ -1,14 +1,14 @@
 {
   // Type-checks the tests together with the src/ they import, and the
-  // plugin's demos with `@celesta-plugin/celesta-studio.vrm` as that src/. The demos import
-  // the plugin as an entry does, so `@celesta-plugin/celesta-studio.vrm` is mapped to the
+  // plugin's demos with `@celesta-plugin/vrm` as that src/. The demos import
+  // the plugin as an entry does, so `@celesta-plugin/vrm` is mapped to the
   // module's source, and the rest to the packages installed at the
   // repository's root.
   "extends": "../tsconfig.json",
   "compilerOptions": {
     "jsx": "react-jsx",
     "paths": {
-      "@celesta-plugin/celesta-studio.vrm": ["../src/index.ts"],
+      "@celesta-plugin/vrm": ["../src/index.ts"],
       "@celesta.studio/react": ["../../node_modules/@celesta.studio/react"],
       "react": ["../../node_modules/@types/react"],
       "react/*": ["../../node_modules/@types/react/*"]

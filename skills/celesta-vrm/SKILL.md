@@ -1,22 +1,18 @@
 ---
 name: celesta-vrm
-description: Draw VRM 1.0 avatars (.vrm) as a 3D layer in a Celesta video with MToon shading, expressions, lip sync, look-at, cameras, lights, VRMA motions, bone tracks and spring bones. Use when a project imports `@celesta-plugin/celesta-studio.vrm` or the older `@celesta-plugin/vrm` (Vrm) or uses a .vrm or .vrma file.
+description: Draw VRM 1.0 avatars (.vrm) as a 3D layer in a Celesta video with MToon shading, expressions, lip sync, look-at, cameras, lights, VRMA motions, bone tracks and spring bones. Use when a project imports `@celesta-plugin/vrm` (Vrm) or uses a .vrm or .vrma file.
 ---
 
-# VRM avatars for Celesta (`@celesta-plugin/celesta-studio.vrm`)
+# VRM avatars for Celesta (`@celesta-plugin/vrm`)
 
-The `celesta-studio.vrm` plugin draws VRM 1.0 avatars (`.vrm`) as a 3D layer,
+The `vrm` plugin draws VRM 1.0 avatars (`.vrm`) as a 3D layer,
 MToon-shaded as UniVRM draws them. It is in the registry (`celesta plugin
-add celesta-studio.vrm`; the desktop app reads the
+add vrm`; the desktop app reads the
 `celesta.lock` of a trusted project and runs the locked versions, offering
 to download them on opening a project whose locked plugins are missing). Its
 source is [celesta-studio/celesta-plugin-vrm](https://github.com/celesta-studio/celesta-plugin-vrm):
-`pnpm install && pnpm build` in a checkout of it writes
-`dist/celesta-studio.vrm`, which the user copies into a plugin folder, or
-name `dist` with `--plugin-dir`. Up to Celesta 0.12.1 it was the plugin
-`vrm` (`@celesta-plugin/vrm`), which gets no new versions: to move a
-project, `celesta plugin remove vrm`, `celesta plugin add
-celesta-studio.vrm`, and change the import; the props are the same.
+`pnpm install && pnpm build` in a checkout of it writes `dist/vrm`, which
+the user copies into a plugin folder, or name `dist` with `--plugin-dir`.
 
 If generating tangents for an MToon normal map exceeds the loading limits,
 the avatar still opens with default tangents on the affected mesh primitive.
@@ -28,7 +24,7 @@ type). A KTX2 base texture with no core image source does not supply a
 transform.
 
 ```tsx
-import { Vrm } from '@celesta-plugin/celesta-studio.vrm';
+import { Vrm } from '@celesta-plugin/vrm';
 
 <Vrm src="./avatar.vrm" camera="bust" lookAt="camera" expressions={{ happy: 0.4 }} mouth="a" />
 ```
@@ -95,7 +91,7 @@ A `<Vrm>` alone is a flat layer with its own camera; two of them only stack. To 
 
 ```tsx
 import { Scene3D } from '@celesta.studio/react';
-import { Vrm } from '@celesta-plugin/celesta-studio.vrm';
+import { Vrm } from '@celesta-plugin/vrm';
 
 <Scene3D width={1920} height={1080} camera={{ position: [0, 1.2, 4.5], target: [0, 0.9, 0] }}>
   <Vrm src="./host.vrm" lookAt="camera" />
