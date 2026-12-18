@@ -90,6 +90,10 @@ test('mouth_and_lip_sync_hold_every_vowel_over_a_motion', () => {
   assert.deepEqual(vrmData({ src, blink: false, motions, mouth: 'closed' }, 0, 30).expressions, closed);
   assert.deepEqual(vrmData({ src, blink: false, motions, mouth: 'o' }, 0, 30).expressions, { ...closed, oh: 1 });
   assert.deepEqual(vrmData({ src, blink: false, motions, lipSync: track }, 40, 30).expressions, closed);
+  // A weight given as `undefined` is 0 as well, and stays in the JSON.
+  const unset = vrmData({ src, blink: false, motions, mouth: { aa: 1, oh: undefined } }, 0, 30);
+  assert.deepEqual(unset.expressions, { ...closed, aa: 1 });
+  assert.equal(JSON.parse(JSON.stringify(unset)).expressions.oh, 0);
   // Explicit expressions still win over the mouth.
   assert.deepEqual(
     vrmData({ src, blink: false, motions, mouth: 'closed', expressions: { ou: 0.3 } }, 0, 30).expressions,

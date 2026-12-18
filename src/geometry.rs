@@ -179,10 +179,9 @@ pub(crate) fn primitive_geometry<'d>(
     let Some(position) = primitive.get(&Semantic::Positions) else {
         return Err(at.invalid(format_args!("has no POSITION")));
     };
-    if position.view().is_none() {
-        // Its count is then bounded by nothing in the file.
-        return Err(at.invalid(format_args!("has POSITION with no bufferView")));
-    }
+    // Without a bufferView (sparse values over zeros) the count is bounded by
+    // nothing in the file but the accessors' decode budget, which `floats3`
+    // charges before it reads.
     let vertices = position.count();
     let positions = streams.floats3(&position, "POSITION", vertices)?;
 
@@ -1076,7 +1075,14 @@ fn tangents(
         let (u, v) = ([b[0] - a[0], b[1] - a[1]], [c[0] - a[0], c[1] - a[1]]);
         u[0] * v[1] - u[1] * v[0] == 0.0
     });
-    if flat {
+    // mikktspace sets aside a triangle with two equal positions, and with
+    // none left it subtracts 1 from zero triangles: a panic, or in a
+    // release build a read past its buffers.
+    let degenerate = indices.as_chunks::<3>().0.iter().all(|triangle| {
+        let [a, b, c] = triangle.map(|index| positions[index as usize]);
+        a == b || a == c || b == c
+    });
+    if flat || degenerate {
         return fallback();
     }
     if let Err(reason) = check_tangent_work(positions, indices, remaining) {
@@ -1974,6 +1980,64 @@ mod tests {
         let mut expected = vec![[0.0; 3]; 8];
         expected[2] = [0.0, 0.1, 0.0];
         assert_eq!(cube.targets[0].positions, expected);
+    }
+
+    #[test]
+    fn sparse_positions_without_a_view_are_read() {
+        // POSITION as zeros with one sparse value: vertex 2 (the box's
+        // second index) keeps its own position, read from POSITION's view.
+        let read = body_with(|root| {
+            let position = accessor(root, "POSITION");
+            let indices = view(root, "indices");
+            let values = view(root, "POSITION");
+            let offset = root["accessors"][position]["byteOffset"]
+                .as_u64()
+                .unwrap_or(0);
+            let accessor = root["accessors"][position].as_object_mut().unwrap();
+            accessor.remove("bufferView");
+            accessor.remove("byteOffset");
+            accessor.insert(
+                "sparse".into(),
+                json!({
+                    "count": 1,
+                    "indices": { "bufferView": indices, "byteOffset": 2, "componentType": 5123 },
+                    "values": { "bufferView": values, "byteOffset": offset + 24 },
+                }),
+            );
+        })
+        .unwrap();
+        let cube = read[0].as_ref().unwrap();
+        assert_eq!(cube.positions.len(), 8);
+        for (vertex, position) in cube.positions.iter().enumerate() {
+            if vertex != 2 {
+                assert_eq!(*position, [0.0; 3], "vertex {vertex}");
+            }
+        }
+        assert_ne!(cube.positions[2], [0.0; 3]);
+        // Every triangle has two vertices at the origin, which mikktspace
+        // cannot take: the normal map gets default tangents.
+        assert_eq!(cube.tangents, Some(vec![DEFAULT_TANGENT; 8]));
+    }
+
+    #[test]
+    fn sparse_positions_past_the_decode_budget_are_refused() {
+        let message = refusal(|root| {
+            let position = accessor(root, "POSITION");
+            let indices = view(root, "indices");
+            let values = view(root, "POSITION");
+            let accessor = root["accessors"][position].as_object_mut().unwrap();
+            accessor.remove("bufferView");
+            accessor.insert("count".into(), json!(1_000_000_000));
+            accessor.insert(
+                "sparse".into(),
+                json!({
+                    "count": 1,
+                    "indices": { "bufferView": indices, "componentType": 5123 },
+                    "values": { "bufferView": values },
+                }),
+            );
+        });
+        assert!(message.contains("bytes to decode, past the"), "{message}");
     }
 
     #[test]

@@ -487,7 +487,10 @@ function canvasSize({ width, height, aspect }: VrmProps): [number, number] {
  */
 function mouthExpressions(props: VrmProps, frame: number, fps: number): Partial<Record<Vowel, number>> {
   if (props.mouth === undefined && !props.lipSync) return {};
-  return { aa: 0, ih: 0, ou: 0, ee: 0, oh: 0, ...mouthWeights(props, frame, fps) };
+  // A weight given as `undefined` is 0 too: spread over the zeros, it would
+  // drop out of the JSON and let a motion's vowel through.
+  const { aa = 0, ih = 0, ou = 0, ee = 0, oh = 0 } = mouthWeights(props, frame, fps);
+  return { aa, ih, ou, ee, oh };
 }
 
 /** The vowel weights of `mouth`, else of the lip-sync track. */

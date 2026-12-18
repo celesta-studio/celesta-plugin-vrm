@@ -64,6 +64,9 @@ jobs:
         env:
           # Linux has lavapipe: the render test must run there, not skip.
           CELESTA_REQUIRE_GPU: ${{ runner.os == 'Linux' && '1' || '0' }}
+          # As publish.yml builds it: the C runtime linked statically on
+          # Windows, so the tests run the program as it is released.
+          RUSTFLAGS: ${{ runner.os == 'Windows' && '-C target-feature=+crt-static' || '' }}
         run: cargo test --locked
 
   module:
