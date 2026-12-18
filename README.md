@@ -4,7 +4,7 @@ A [Celesta](https://github.com/celesta-studio/Celesta) content plugin that
 draws VRM 1.0 avatars (`.vrm`) as 3D scenes. Like every plugin, it is a
 program of its own: Celesta starts it and talks to it over standard input
 and output (`celesta_plugin::serve`). Compositions put an avatar in a scene
-with its component, `<Vrm>`, imported as `@celesta-plugin/vrm`.
+with its component, `<Vrm>`, imported as `@celesta-plugin/celesta-studio.vrm`.
 
 It draws the avatar with MToon, lit glTF metallic-roughness PBR, and unlit
 materials, expressions, eyes following a gaze target, a camera framed from
@@ -24,16 +24,23 @@ as `plugins/vrm`; their paths are that repository's.
 Install it from the Celesta plugin registry for a project:
 
 ```sh
-celesta plugin add vrm
+celesta plugin add celesta-studio.vrm
 ```
 
-or for every project with `celesta plugin install --global vrm`. Then:
+or for every project with `celesta plugin install --global celesta-studio.vrm`. Then:
 
 ```tsx
-import { Vrm } from '@celesta-plugin/vrm';
+import { Vrm } from '@celesta-plugin/celesta-studio.vrm';
 
 <Vrm src="./avatar.vrm" camera="bust" lookAt="camera" expressions={{ happy: 0.4 }} mouth="a" />
 ```
+
+Up to Celesta 0.12.1 the plugin was built in Celesta's repository as
+`vrm`, imported as `@celesta-plugin/vrm`. That id stays in the registry, so
+a project that locks it keeps working with Celesta 0.12, but it gets no new
+versions. To move a project to this one, run `celesta plugin remove vrm`
+and `celesta plugin add celesta-studio.vrm`, and import `<Vrm>` from
+`@celesta-plugin/celesta-studio.vrm`; the props are the same.
 
 The component's props, and what it throws, are in its Agent Skill,
 [`skills/celesta-vrm/SKILL.md`](skills/celesta-vrm/SKILL.md), and in
@@ -62,7 +69,7 @@ cargo test                                  # the program's tests, through Celes
 cargo fmt --check                           # rustfmt and clippy, as CI runs them
 cargo clippy --all-targets -- -D warnings
 pnpm test                                   # type-checks <Vrm> and the demos, and runs the module's tests
-pnpm build                                  # builds the plugin folder Celesta loads, dist/vrm
+pnpm build                                  # builds the plugin folder Celesta loads, dist/celesta-studio.vrm
 ```
 
 The program depends on Celesta's crates from crates.io (`celesta-plugin`,
@@ -80,7 +87,7 @@ run.
 [`@celesta.studio/plugin-build`](https://www.npmjs.com/package/@celesta.studio/plugin-build):
 it builds the program with Cargo, type-checks `<Vrm>` against the `react`
 and `@celesta.studio/*` packages `package.json` installs and bundles it,
-and writes the manifest from `plugin.json`, into `dist/vrm/`. Celesta loads
+and writes the manifest from `plugin.json`, into `dist/celesta-studio.vrm/`. Celesta loads
 it from `--plugin-dir dist`, `CELESTA_PLUGIN_PATH`, or a folder added in
 the app's Plugins tab; choose **Reload Plugins** and allow the plugin when
 it asks.
@@ -159,7 +166,7 @@ Never commit those files.
 
 | Path | What it is |
 | --- | --- |
-| `plugin.json` | The plugin's id (`vrm`), version, the Celesta versions it works with (`celesta`), its license, its component module and Cargo package, its skill, and the component the desktop app's Add menu offers. `@celesta.studio/plugin-build` writes Celesta's manifest from it. |
+| `plugin.json` | The plugin's id (`celesta-studio.vrm`), version, the Celesta versions it works with (`celesta`), its license, its component module and Cargo package, its skill, and the component the desktop app's Add menu offers. `@celesta.studio/plugin-build` writes Celesta's manifest from it. |
 | `src/main.rs` | The program Celesta starts: `VrmProvider` served with `celesta_plugin::serve`. |
 | `src/provider.rs` | `VrmProvider`, the `ContentProvider`: opens avatars, answers frames from the layer's data. |
 | `src/model.rs`, `src/geometry.rs`, `src/mtoon.rs`, `src/pbr.rs` | The avatar as a 3D scene: meshes, skins, morphs, and MToon, PBR, and unlit materials (`mtoon.wgsl`, `pbr.wgsl`). |
@@ -174,21 +181,20 @@ Never commit those files.
 ## Publish
 
 `publish.yml` publishes the plugin to the Celesta plugin registry when a
-tag `v<version>` is pushed. It cannot publish yet: the registry takes a
-dotless id such as `vrm` only from Celesta's repository, so it needs a code
-change, and `vrm` a new owner, before a tag here can publish (a tag fails
-with a 403 until then). Tag only once celesta-studio/Celesta#1129, which
-stops Celesta publishing `vrm`, has landed, and never a version the registry
-already has (0.12.1): publish-plugin-action takes "version exists" for
-success, so such a run is green and publishes nothing.
+tag `v<version>` is pushed. The registry accepts it once
+`celesta-studio.vrm` is registered on the registry's website to this
+repository and `.github/workflows/publish.yml` (Trusted Publishing, under
+the `celesta-studio` publisher); until then a tag fails with a 403 after the
+builds. The first release can be 0.12.1: the registry has no version of
+`celesta-studio.vrm` yet.
 
 1. Set the same version in `plugin.json`, `Cargo.toml`, and `package.json`
    (`pnpm build` checks `plugin.json` against `Cargo.toml`), commit, and
    push a matching tag:
 
    ```sh
-   git tag v0.12.2
-   git push origin v0.12.2
+   git tag v0.12.1
+   git push origin v0.12.1
    ```
 
 The workflow checks the tag against the three versions, builds the plugin

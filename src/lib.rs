@@ -48,4 +48,4 @@ pub use tracks::TrackData;
 pub use vrma::{Clip, ClipPose};
 
 /// The plugin's id, as its manifest and its layers name it.
-pub const PLUGIN: &str = "vrm";
+pub const PLUGIN: &str = "celesta-studio.vrm";
