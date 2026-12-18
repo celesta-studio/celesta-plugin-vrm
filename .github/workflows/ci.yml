@@ -41,8 +41,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - { target: linux-aarch64, runner: ubuntu-22.04-arm }
           - { target: linux-x86_64, runner: ubuntu-22.04 }
           - { target: macos-aarch64, runner: macos-15 }
+          - { target: windows-aarch64, runner: windows-11-arm }
           - { target: windows-x86_64, runner: windows-2025 }
     runs-on: ${{ matrix.runner }}
     steps:
@@ -62,7 +64,20 @@ jobs:
         env:
           # Linux has lavapipe: the render test must run there, not skip.
           CELESTA_REQUIRE_GPU: ${{ runner.os == 'Linux' && '1' || '0' }}
-        run: cargo test --locked
+          # As publish.yml builds it: the C runtime linked statically on
+          # Windows, so the tests run the program as it is released.
+          RUSTFLAGS: ${{ runner.os == 'Windows' && '-C target-feature=+crt-static' || '' }}
+        shell: bash
+        # Every test binary runs even when one fails, and passing tests' output
+        # is kept, so a GPU test that skipped for want of an adapter shows as
+        # a warning rather than passing silently.
+        run: |
+          set -o pipefail
+          cargo test --locked --no-fail-fast -- --show-output 2>&1 | tee "$RUNNER_TEMP/test.log"
+          # grep exits 1 when nothing skipped, which is no failure.
+          { grep -h 'skipping GPU test' "$RUNNER_TEMP/test.log" || [ "$?" -eq 1 ]; } | sort | uniq -c | while read -r line; do
+            echo "::warning title=GPU test skipped::$line"
+          done
 
   module:
     name: Test the component module and build the plugin

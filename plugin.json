@@ -1,18 +1,20 @@
 {
-  "id": "example.obj",
-  "version": "0.1.0",
-  "celesta": ">=0.12.0, <0.13.0",
+  "id": "celesta-studio.vrm",
+  "version": "0.12.1",
+  "celesta": ">=0.12.1, <0.13.0",
+  "description": "Draws VRM 1.0 avatars as 3D scenes, with MToon, expressions, look-at, VRMA motions, bone tracks, and spring bones.",
+  "homepage": "https://github.com/celesta-studio/celesta-plugin-vrm",
   "license": "MIT OR Apache-2.0",
   "module": "js/src/index.ts",
-  "cargoPackage": "celesta-plugin-obj",
+  "cargoPackage": "celesta-plugin-vrm",
   "licenses": ["LICENSE-MIT", "LICENSE-APACHE"],
-  "skills": ["skills/example-obj"],
+  "skills": ["skills/celesta-vrm"],
   "components": [
     {
-      "name": "Obj",
-      "label": "OBJ model",
+      "name": "Vrm",
+      "label": "VRM avatar",
       "src": "model",
-      "extensions": ["obj"],
+      "extensions": ["vrm"],
       "aspect": 1.7777778
     }
   ]

@@ -4,11 +4,14 @@
 # @celesta.studio/plugin-build builds each system's program and writes its
 # archive.
 #
-# The registry accepts this workflow once the plugin's id is registered to
-# this repository and this file (`.github/workflows/publish.yml`) on the
-# registry's website: keep the file's name, or register the new one. It holds
-# no secret: GitHub's OIDC token says which repository and workflow is
-# publishing.
+# The registry accepts this workflow once the plugin's id
+# (`celesta-studio.vrm`) is registered to this repository and this file
+# (`.github/workflows/publish.yml`) on the registry's website: keep the
+# file's name, or register the new one. Until then a tag fails with a 403
+# after the builds. publish-plugin-action takes "version exists" for
+# success, so a tag of a version the registry has publishes nothing. The
+# workflow holds no secret: GitHub's OIDC token says which repository and
+# workflow is publishing.
 name: Publish
 
 on:
@@ -21,7 +24,7 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   # Every system the plugin is published for: one per build job below.
-  PLUGIN_TARGETS: linux-x86_64,macos-aarch64,windows-x86_64
+  PLUGIN_TARGETS: linux-aarch64,linux-x86_64,macos-aarch64,windows-aarch64,windows-x86_64
 
 jobs:
   check:
@@ -59,8 +62,10 @@ jobs:
         include:
           # One per PLUGIN_TARGETS. Linux builds on the oldest runner, so the
           # program runs on glibc 2.35 and later.
+          - { target: linux-aarch64, runner: ubuntu-22.04-arm }
           - { target: linux-x86_64, runner: ubuntu-22.04 }
           - { target: macos-aarch64, runner: macos-15 }
+          - { target: windows-aarch64, runner: windows-11-arm }
           - { target: windows-x86_64, runner: windows-2025 }
     runs-on: ${{ matrix.runner }}
     defaults:
@@ -82,6 +87,10 @@ jobs:
       # dist/archives/<plugin id>/<target>.zip. Every target's manifest names
       # every target's program, so the archives carry the same manifest.
       - run: pnpm exec celesta-plugin-build --targets "$PLUGIN_TARGETS" --registry dist/archives
+        env:
+          # The build bundles no Visual C++ runtime DLLs: link it statically,
+          # so the program runs where the Redistributable is not installed.
+          RUSTFLAGS: ${{ runner.os == 'Windows' && '-C target-feature=+crt-static' || '' }}
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: archive-${{ matrix.target }}
