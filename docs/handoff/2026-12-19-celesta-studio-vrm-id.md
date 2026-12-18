@@ -29,11 +29,11 @@ gets no new versions. A project moves with `celesta plugin remove vrm`,
 `celesta plugin add celesta-studio.vrm`, and the new import; the props are
 the same.
 
-## Left to do
+## Registry
 
-- Register `celesta-studio.vrm` on the registry's website to this repository
-  and `.github/workflows/publish.yml` (Trusted Publishing) before the first
-  tag.
+`celesta-studio.vrm` is registered on the registry's website to this
+repository and `.github/workflows/publish.yml` (Trusted Publishing), so a
+version tag here publishes it.
 
 ## Checks
 
