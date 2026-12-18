@@ -7,7 +7,7 @@ description: Draw VRM 1.0 avatars (.vrm) as a 3D layer in a Celesta video with M
 
 The `vrm` plugin draws VRM 1.0 avatars (`.vrm`) as a 3D layer,
 MToon-shaded as UniVRM draws them. It is in the registry (`celesta plugin
-add vrm`, with Celesta's version on a pre-release; the desktop app reads the
+add vrm`; the desktop app reads the
 `celesta.lock` of a trusted project and runs the locked versions, offering
 to download them on opening a project whose locked plugins are missing). Its
 source is [celesta-studio/celesta-plugin-vrm](https://github.com/celesta-studio/celesta-plugin-vrm):

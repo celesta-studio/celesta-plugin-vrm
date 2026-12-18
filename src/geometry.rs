@@ -181,8 +181,17 @@ pub(crate) fn primitive_geometry<'d>(
     };
     // Without a bufferView (sparse values over zeros) the count is bounded by
     // nothing in the file but the accessors' decode budget, which `floats3`
-    // charges before it reads.
+    // charges before it reads. Without indices every vertex is drawn, so the
+    // geometry keeps at least its position and one index each: a count past
+    // that is refused before the decode and the scratch built from it.
     let vertices = position.count();
+    let least = (vertices as u64).saturating_mul((size_of::<[f32; 3]>() + size_of::<u32>()) as u64);
+    if primitive.indices().is_none() && least > budget {
+        return Err(at.invalid(format_args!(
+            "draws {vertices} vertices, at least {least} bytes, but the model has {budget} left of its {} MiB",
+            GEOMETRY_BUDGET >> 20
+        )));
+    }
     let positions = streams.floats3(&position, "POSITION", vertices)?;
 
     // Triangles, three indices each, over the file's vertices. The geometry
@@ -2038,6 +2047,32 @@ mod tests {
             );
         });
         assert!(message.contains("bytes to decode, past the"), "{message}");
+    }
+
+    #[test]
+    fn unindexed_sparse_positions_past_the_geometry_budget_are_refused() {
+        // A few bytes of file that would draw 89M vertices: refused before
+        // the positions, or the triangle list, are made.
+        let message = refusal(|root| {
+            let position = accessor(root, "POSITION");
+            let indices = view(root, "indices");
+            let values = view(root, "POSITION");
+            for primitive in root["meshes"][0]["primitives"].as_array_mut().unwrap() {
+                primitive.as_object_mut().unwrap().remove("indices");
+            }
+            let accessor = root["accessors"][position].as_object_mut().unwrap();
+            accessor.remove("bufferView");
+            accessor.insert("count".into(), json!(89_000_001));
+            accessor.insert(
+                "sparse".into(),
+                json!({
+                    "count": 1,
+                    "indices": { "bufferView": indices, "componentType": 5123 },
+                    "values": { "bufferView": values },
+                }),
+            );
+        });
+        assert!(message.contains("draws 89000001 vertices"), "{message}");
     }
 
     #[test]

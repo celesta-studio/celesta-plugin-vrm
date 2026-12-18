@@ -113,9 +113,14 @@ behind it. It reads the same `Seed-san.vrm`:
 celesta export --react demo-space.tsx space.png --frame 45 --plugin-dir dist
 ```
 
-Without a model at hand, the avatar the tests run on can stand in for one:
-`cargo run --example synthetic-avatar -- assets/Seed-san.vrm` writes it (a
-few coloured boxes with a humanoid skeleton) where the demos look.
+Without a model at hand, the avatar the tests run on can stand in for one in
+`demo-space.tsx` (`demo.tsx` also needs `test.vrma`). This writes it (a few
+coloured boxes with a humanoid skeleton) where the demos look:
+
+```sh
+mkdir -p assets
+cargo run --example synthetic-avatar -- assets/Seed-san.vrm
+```
 
 ## VRM animation clips
 
@@ -157,10 +162,10 @@ Never commit those files.
 | `plugin.json` | The plugin's id (`vrm`), version, the Celesta versions it works with (`celesta`), its license, its component module and Cargo package, its skill, and the component the desktop app's Add menu offers. `@celesta.studio/plugin-build` writes Celesta's manifest from it. |
 | `src/main.rs` | The program Celesta starts: `VrmProvider` served with `celesta_plugin::serve`. |
 | `src/provider.rs` | `VrmProvider`, the `ContentProvider`: opens avatars, answers frames from the layer's data. |
-| `src/model.rs`, `src/geometry.rs`, `src/materials.rs`, `src/mtoon.rs`, `src/pbr.rs` | The avatar as a 3D scene: meshes, skins, morphs, and MToon, PBR, and unlit materials (`mtoon.wgsl`, `pbr.wgsl`). |
+| `src/model.rs`, `src/geometry.rs`, `src/mtoon.rs`, `src/pbr.rs` | The avatar as a 3D scene: meshes, skins, morphs, and MToon, PBR, and unlit materials (`mtoon.wgsl`, `pbr.wgsl`). |
 | `src/expressions.rs`, `src/look_at.rs`, `src/camera.rs` | Expressions, gaze, and the camera and lights. |
 | `src/vrma.rs`, `src/motion.rs`, `src/tracks.rs`, `src/constraints.rs`, `src/springs.rs`, `src/stepping.rs` | Motion: VRMA clips, their timing, bone tracks, node constraints, and spring bones on a fixed clock. |
-| `src/texture_cache.rs` | Decoded textures cached on disk (`CELESTA_VRM_TEXTURE_CACHE`). |
+| `src/materials.rs`, `src/texture_cache.rs` | `materials.rs` writes the model's images, still encoded, to an on-disk cache (`CELESTA_VRM_TEXTURE_CACHE`); `texture_cache.rs` keeps that cache bounded. |
 | `src/synthetic.rs` | The avatar the tests build in code (the `synthetic` feature). |
 | `js/src/index.ts` | `<Vrm>`: a `<PluginLayer>` naming the plugin, the model file, and the layer's data (`vrmData`). |
 | `skills/celesta-vrm/` | The Agent Skill that tells agents how to use `<Vrm>`. |
@@ -169,8 +174,13 @@ Never commit those files.
 ## Publish
 
 `publish.yml` publishes the plugin to the Celesta plugin registry when a
-tag `v<version>` is pushed. The registry must allow this repository's
-`.github/workflows/publish.yml` to publish `vrm`.
+tag `v<version>` is pushed. It cannot publish yet: the registry takes a
+dotless id such as `vrm` only from Celesta's repository, so it needs a code
+change, and `vrm` a new owner, before a tag here can publish (a tag fails
+with a 403 until then). Tag only once celesta-studio/Celesta#1129, which
+stops Celesta publishing `vrm`, has landed, and never a version the registry
+already has (0.12.1): publish-plugin-action takes "version exists" for
+success, so such a run is green and publishes nothing.
 
 1. Set the same version in `plugin.json`, `Cargo.toml`, and `package.json`
    (`pnpm build` checks `plugin.json` against `Cargo.toml`), commit, and

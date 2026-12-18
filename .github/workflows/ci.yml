@@ -67,7 +67,16 @@ jobs:
           # As publish.yml builds it: the C runtime linked statically on
           # Windows, so the tests run the program as it is released.
           RUSTFLAGS: ${{ runner.os == 'Windows' && '-C target-feature=+crt-static' || '' }}
-        run: cargo test --locked
+        shell: bash
+        # Every test binary runs even when one fails, and passing tests' output
+        # is kept, so a GPU test that skipped for want of an adapter shows as
+        # a warning rather than passing silently.
+        run: |
+          set -o pipefail
+          cargo test --locked --no-fail-fast -- --show-output 2>&1 | tee "$RUNNER_TEMP/test.log"
+          grep -h 'skipping GPU test' "$RUNNER_TEMP/test.log" | sort | uniq -c | while read -r line; do
+            echo "::warning title=GPU test skipped::$line"
+          done
 
   module:
     name: Test the component module and build the plugin

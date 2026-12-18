@@ -8,8 +8,7 @@
 //! file.
 //!
 //! ```text
-//! cargo run --release --manifest-path plugins/Cargo.toml -p celesta-plugin-vrm \
-//!     --example render-bench -- [frames] [width height] [model.vrm]
+//! cargo run --release --example render-bench -- [frames] [width height] [model.vrm]
 //! ```
 //!
 //! With `RENDER_BENCH_PNG` set to a folder, it also writes each model's

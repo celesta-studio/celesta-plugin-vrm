@@ -352,7 +352,13 @@ function frameData(props: VrmProps, frame: number, fps: number, motionList: VrmM
   if (props.blink !== false) {
     expressions.blink = BLINK[blinkPhase(frame, fps, props.blink ?? {})];
   }
-  Object.assign(expressions, mouthExpressions(props, frame, fps), props.expressions);
+  Object.assign(expressions, mouthExpressions(props, frame, fps));
+  // An expression given as `undefined` is not given: it would overwrite the
+  // mouth's or blink's weight and then drop out of the JSON, letting a
+  // motion's weight through.
+  for (const [name, weight] of Object.entries(props.expressions ?? {})) {
+    if (weight !== undefined) expressions[name] = weight;
+  }
   const motions = motionData(motionList, fps);
   const tracks = trackData(props.tracks ?? {}, fps);
   return {

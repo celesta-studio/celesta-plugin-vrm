@@ -3,7 +3,7 @@
 //! when no other is at hand.
 //!
 //! ```sh
-//! cargo run --manifest-path plugins/Cargo.toml -p celesta-plugin-vrm --example synthetic-avatar -- avatar.vrm
+//! cargo run --example synthetic-avatar -- avatar.vrm
 //! ```
 
 use celesta_plugin_vrm::synthetic::SyntheticVrm;
