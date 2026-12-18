@@ -9,7 +9,7 @@
 //   pnpm install && pnpm build
 //   celesta export --react demo-space.tsx space.png --frame 45 --plugin-dir dist
 import { Composition, Rect, Scene3D, useCurrentFrame, useVideoConfig } from '@celesta.studio/react';
-import { Vrm } from '@celesta-plugin/vrm';
+import { Vrm } from '@celesta-plugin/celesta-studio.vrm';
 
 const AVATAR = './assets/Seed-san.vrm';
 

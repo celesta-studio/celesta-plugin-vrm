@@ -8,7 +8,7 @@
 //   pnpm install && pnpm build
 //   celesta export --react demo.tsx seed-san.mp4 --plugin-dir dist
 import { Composition, Rect, useCurrentFrame } from '@celesta.studio/react';
-import { Vrm } from '@celesta-plugin/vrm';
+import { Vrm } from '@celesta-plugin/celesta-studio.vrm';
 
 const VOWELS = ['a', 'i', 'u', 'e', 'o'] as const;
 

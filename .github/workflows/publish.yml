@@ -4,15 +4,14 @@
 # @celesta.studio/plugin-build builds each system's program and writes its
 # archive.
 #
-# The registry does not accept this workflow yet. It takes a dotless id such
-# as `vrm` only from Celesta's own repository (registry.celesta.studio's
-# `src/routes/publish.ts`), and the `vrm` row belongs to that repository, so
-# a registration on the registry's website is not enough: the registry needs
-# a change, and the id a new owner, before a tag here can publish. Until
-# then a tag fails with a 403 after the builds. Do not tag v0.12.1, which
-# the registry has: publish-plugin-action takes "version exists" for success.
-# The workflow holds no secret: GitHub's OIDC token says which repository
-# and workflow is publishing.
+# The registry accepts this workflow once the plugin's id
+# (`celesta-studio.vrm`) is registered to this repository and this file
+# (`.github/workflows/publish.yml`) on the registry's website: keep the
+# file's name, or register the new one. Until then a tag fails with a 403
+# after the builds. publish-plugin-action takes "version exists" for
+# success, so a tag of a version the registry has publishes nothing. The
+# workflow holds no secret: GitHub's OIDC token says which repository and
+# workflow is publishing.
 name: Publish
 
 on:
