@@ -552,7 +552,9 @@ fit its aspect.
   `FRAMING_VISITS` (50 million vertices, far past any avatar); a later
   unskinned draw is bounded by the 8 corners of its mesh's bounds, placed
   by its node, which is conservative for a rotated instance. Real models
-  stay under the cap, so their framing is the exact walk's.
+  stay under the cap, so their framing is the exact walk's. The same walk
+  finds the front of the `bust` and `face` spans (below); `face` without
+  a neck starts from the bounds' top, so it walks a second time.
 - **Presets** frame a vertical span `[y0, y1]`, 10% larger, through a
   perspective lens of 30° (`yfov` 0.5235988), `near` 0.01, `far` 100,
   looking down −Z from `(x, (y0 + y1) / 2, z)`:
@@ -560,7 +562,13 @@ fit its aspect.
   - `bust`: from the spine to the top, at the head's x;
   - `face`: from the neck to the top (without a neck, from below the head
     bone by half the distance from it to the top), at the head's x.
-  - The height fits from the head: `z = head.z + 1.1 (y1 − y0) / 2 / tan 15°`.
+  - The height fits from the span's front, the greatest z of the framing
+    points at `y0` or above (`max.z` for `full`):
+    `z = front + 1.1 (y1 − y0) / 2 / tan 15°`. A point nearer the camera
+    looks larger, so fitting from the head bone's depth let the fringe
+    and forehead of `face` past the top of the frame (to 109% of the
+    half-height on the synthetic avatar). See
+    `2026-12-19-vrm-span-front-framing.md`.
     `full` also fits the bounds' width from their front, where the widest
     points nearest the camera are:
     `z = max(that, max.z + 1.1 (max.x − min.x) / 2 / (tan 15° × aspect))`.
@@ -832,7 +840,8 @@ Besides MToon's list above, to check against UniVRM:
     ignored and refused binds, sums past `f32`.
   - `look_at`: range maps, eyes by angle and point, the camera target,
     expressions for the gaze, the override, UniVRM's defaults.
-  - `camera`: framing bounds, the presets' eyes at 16:9, 9:16, and 1:10,
+  - `camera`: framing bounds and span fronts, the presets' eyes at 16:9,
+    9:16, and 1:10, each preset's span projected inside the frame,
     explicit cameras, refused cameras, canvases, and lights, the reference
     light.
   - `meta`: every term as a line in order, and the warnings.

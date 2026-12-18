@@ -7,9 +7,11 @@
 //!   the framing bounds' height at their x centre, `bust` from the spine
 //!   up and `face` from the neck up (without a neck, from half the head's
 //!   height above it below the head), both at the head's x. The height
-//!   fits from the head's z. `full` also fits the bounds' width, measured
-//!   from their front (`max.z`), where the widest points nearest the camera
-//!   are.
+//!   fits from the span's front, the greatest z of what reaches into it,
+//!   since what is nearer the camera looks larger: from the forehead and
+//!   the fringe for `face`, not from the head bone behind them. `full`
+//!   also fits the bounds' width from their front (`max.z`), where the
+//!   widest points nearest the camera are.
 //! - **Explicit cameras** look from `position` at `target`, up +Y (−Z when
 //!   they look straight up or down), through `fov` degrees.
 //! - **Lights:** the reference light and ambient (Unity's defaults, see
@@ -91,11 +93,26 @@ pub struct LightsData {
 }
 
 /// What the presets frame: the rest-pose bounds of what a third-person
-/// camera sees, in model space, found when the model opens.
+/// camera sees, in model space, and the spans `bust` and `face` frame in
+/// them, found when the model opens.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Framing {
     pub bounds_min: Vec3,
     pub bounds_max: Vec3,
+    /// From the spine up.
+    pub bust: Span,
+    /// From the neck up (without a neck, from below the head by half the
+    /// head's height above it).
+    pub face: Span,
+}
+
+/// A span of the avatar at rest, from `bottom` to the bounds' top.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Span {
+    pub bottom: f32,
+    /// The greatest z of the points (or, past the framing cap, the boxes)
+    /// that reach `bottom` or above: where the span is nearest the camera.
+    pub front: f32,
 }
 
 /// The reference light: Unity's default directional light, rotation
@@ -172,8 +189,9 @@ pub(crate) fn camera(
     }
 }
 
-/// A preset's camera: the span it frames, from the bones at rest, fit
-/// on a canvas of `aspect`, seeing `far` metres.
+/// A preset's camera: the span it frames (see [`Framing`]), at the head's
+/// x at `rest` or the bounds' centre, fit on a canvas of `aspect`, seeing
+/// `far` metres.
 fn preset(
     name: CameraPreset,
     framing: &Framing,
@@ -182,25 +200,25 @@ fn preset(
     aspect: f32,
     far: f32,
 ) -> Result<(Camera, Vec3), FrameError> {
-    let at = |bone: HumanBone| rest[humanoid.required(bone)].w_axis.truncate();
     let (min, max) = (framing.bounds_min, framing.bounds_max);
-    let head = at(HumanBone::Head);
-    let (x, bottom) = match name {
-        CameraPreset::Full => ((min.x + max.x) / 2.0, min.y),
-        CameraPreset::Bust => (head.x, at(HumanBone::Spine).y),
-        CameraPreset::Face => {
-            let bottom = match humanoid.node(HumanBone::Neck) {
-                Some(neck) => rest[neck].w_axis.y,
-                None => head.y - (max.y - head.y) / 2.0,
-            };
-            (head.x, bottom)
-        }
+    let head = rest[humanoid.required(HumanBone::Head)].w_axis.x;
+    let (x, span) = match name {
+        CameraPreset::Full => (
+            (min.x + max.x) / 2.0,
+            Span {
+                bottom: min.y,
+                front: max.z,
+            },
+        ),
+        CameraPreset::Bust => (head, framing.bust),
+        CameraPreset::Face => (head, framing.face),
     };
-    let top = max.y;
+    let (bottom, top) = (span.bottom, max.y);
     let half_fov = (FOV / 2.0).to_radians().tan();
-    // The height fits from the head's z; `full`'s width from the bounds'
-    // front, where its widest points nearest the camera are.
-    let mut z = head.z + MARGIN * (top - bottom) / 2.0 / half_fov;
+    // The height fits from the span's front, where what is in it looks
+    // largest; `full`'s width from the bounds' front, where its widest
+    // points nearest the camera are.
+    let mut z = span.front + MARGIN * (top - bottom) / 2.0 / half_fov;
     if name == CameraPreset::Full {
         z = z.max(max.z + MARGIN * (max.x - min.x) / 2.0 / (half_fov * aspect));
     }
@@ -383,6 +401,34 @@ mod tests {
         (actual - expected).abs().max_element() < tolerance
     }
 
+    fn span_near(span: Span, bottom: f32, front: f32) -> bool {
+        (span.bottom - bottom).abs() < 1e-6 && (span.front - front).abs() < 1e-6
+    }
+
+    /// Where `point`, in model space, lands in the frame: normalized device
+    /// coordinates, −1 to 1 from the canvas's bottom-left to its top-right.
+    fn projected(frame: &SceneFrame, point: Vec3) -> Vec3 {
+        let camera = frame.camera.unwrap();
+        let Projection::Perspective { yfov, near, far } = camera.projection else {
+            panic!("a preset is a perspective camera");
+        };
+        let [width, height] = frame.canvas.unwrap();
+        // wgpu's clip space, as Celesta draws: y up, depth 0 to 1.
+        let projection =
+            glam::camera::rh::proj::directx::perspective(yfov, width / height, near, far);
+        projection.project_point3(view(frame).transform_point3(point))
+    }
+
+    /// The synthetic avatar with its first-person-only quad seen, its
+    /// centre at `at`.
+    fn quad_at(at: [f32; 3]) -> VrmModel {
+        load(&SyntheticVrm::avatar().glb_with(|root| {
+            root["nodes"][node::FIRST_PERSON_ONLY]["translation"] = json!(at);
+            root["extensions"]["VRMC_vrm"]["firstPerson"]["meshAnnotations"][0]["type"] =
+                json!("both");
+        }))
+    }
+
     #[test]
     fn a_member_of_a_space_offers_a_camera_and_lights_only_when_asked() {
         use celesta_plugin::{Projection, SpaceInputs};
@@ -443,6 +489,9 @@ mod tests {
         let framing = model.framing();
         assert!(near(framing.bounds_min, Vec3::new(-0.2, 0.0, -0.1), 1e-6));
         assert!(near(framing.bounds_max, Vec3::new(0.2, 1.6, 0.1), 1e-6));
+        // The spine is at 1.0 and the neck at 1.3; the box is in both.
+        assert!(span_near(framing.bust, 1.0, 0.1), "{framing:?}");
+        assert!(span_near(framing.face, 1.3, 0.1), "{framing:?}");
         // The hidden quad does not count, wherever it is; seen, it does.
         let far_quad = |root: &mut Value| {
             root["nodes"][node::FIRST_PERSON_ONLY]["translation"] = json!([0.0, 3.0, 0.0])
@@ -466,9 +515,11 @@ mod tests {
     fn presets_frame_the_humanoid() {
         let mut model = avatar();
         let expected = [
-            ("full", Vec3::new(0.0, 0.8, 3.2842047)),
-            ("bust", Vec3::new(0.0, 1.3, 1.2315768)),
-            ("face", Vec3::new(0.0, 1.45, 0.6157884)),
+            // The Body box's front is 0.1 at every height, so each span's
+            // front is 0.1.
+            ("full", Vec3::new(0.0, 0.8, 3.3842047)),
+            ("bust", Vec3::new(0.0, 1.3, 1.3315768)),
+            ("face", Vec3::new(0.0, 1.45, 0.7157884)),
         ];
         // 16:9 and 9:16: the 0.44 m width does not bind.
         for canvas in [[1920.0, 1080.0], [1080.0, 1920.0]] {
@@ -501,13 +552,96 @@ mod tests {
     }
 
     #[test]
+    fn each_preset_keeps_its_span_in_the_frame() {
+        // The Body box, x ±0.2 and z ±0.1 from 0 up to 1.6, in each
+        // preset's span: from the bottom (0), the spine (1.0), or the neck
+        // (1.3). Its front is nearer the camera than the head bone (z 0),
+        // so it looks larger: fit from the bone, the top of `face`'s span
+        // landed at 1.085, past the canvas's top.
+        let mut model = avatar();
+        let fit = 1.0 / MARGIN;
+        for canvas in [[1920.0, 1080.0], [1080.0, 1920.0]] {
+            for (preset, bottom) in [("full", 0.0), ("bust", 1.0), ("face", 1.3)] {
+                let frame = frame(&mut model, json!({ "canvas": canvas, "camera": preset }));
+                let at = |x, y, z| projected(&frame, Vec3::new(x, y, z));
+                for (x, y, z) in box_points(bottom) {
+                    let point = at(x, y, z);
+                    assert!(
+                        point.y.abs() <= fit + 1e-4,
+                        "{preset} at {canvas:?}: ({x}, {y}, {z}) lands at {point}"
+                    );
+                    // `full` fits the width too; `bust` and `face` do not.
+                    if preset == "full" {
+                        assert!(point.x.abs() <= 1.0, "{preset} at {canvas:?}: {point}");
+                    }
+                }
+                // The span's front edges, nearest the camera, are at the
+                // margin's.
+                let (top, foot) = (at(0.0, 1.6, 0.1), at(0.0, bottom, 0.1));
+                assert!((top.y - fit).abs() < 1e-4, "{preset} at {canvas:?}: {top}");
+                assert!(
+                    (foot.y + fit).abs() < 1e-4,
+                    "{preset} at {canvas:?}: {foot}"
+                );
+            }
+        }
+    }
+
+    /// The Body box's corners from `bottom` up, and the middles of its
+    /// front and back edges.
+    fn box_points(bottom: f32) -> impl Iterator<Item = (f32, f32, f32)> {
+        [-0.2, 0.0, 0.2].into_iter().flat_map(move |x| {
+            [bottom, 1.6]
+                .into_iter()
+                .flat_map(move |y| [-0.1, 0.1].into_iter().map(move |z| (x, y, z)))
+        })
+    }
+
+    #[test]
+    fn a_span_fits_from_its_own_front() {
+        // Held out in front of the hips: the bounds' front, which `full`
+        // fits from, but neither in the bust nor in the face.
+        let mut model = quad_at([0.0, 0.5, 0.6]);
+        let framing = *model.framing();
+        assert!((framing.bounds_max.z - 0.6).abs() < 1e-6, "{framing:?}");
+        assert!(span_near(framing.bust, 1.0, 0.1), "{framing:?}");
+        assert!(span_near(framing.face, 1.3, 0.1), "{framing:?}");
+        for (preset, eye) in [
+            ("full", Vec3::new(0.0, 0.8, 3.8842047)),
+            ("bust", Vec3::new(0.0, 1.3, 1.3315768)),
+            ("face", Vec3::new(0.0, 1.45, 0.7157884)),
+        ] {
+            let actual = preset_eye(&frame(&mut model, json!({ "camera": preset })));
+            assert!(near(actual, eye, 1e-4), "{preset}: {actual}");
+        }
+
+        // Held in front of the face, its top at 1.55: both spans fit from
+        // it, and it stays in the frame.
+        let mut model = quad_at([0.0, 1.5, 0.3]);
+        let framing = *model.framing();
+        assert!(span_near(framing.bust, 1.0, 0.3), "{framing:?}");
+        assert!(span_near(framing.face, 1.3, 0.3), "{framing:?}");
+        for canvas in [[1920.0, 1080.0], [1080.0, 1920.0]] {
+            let frame = frame(&mut model, json!({ "canvas": canvas, "camera": "face" }));
+            let eye = preset_eye(&frame);
+            assert!(near(eye, Vec3::new(0.0, 1.45, 0.9157884), 1e-4), "{eye}");
+            for point in [Vec3::new(0.0, 1.55, 0.3), Vec3::new(0.0, 1.6, 0.1)] {
+                let landed = projected(&frame, point);
+                assert!(landed.y.abs() <= 1.0 / MARGIN + 1e-4, "{point}: {landed}");
+            }
+        }
+    }
+
+    #[test]
     fn face_without_a_neck_starts_half_the_head_below_it() {
         let mut vrm = SyntheticVrm::avatar();
         vrm.omit_bone = Some("neck".into());
         let mut model = load(&vrm.glb());
-        // Head 1.4, top 1.6: from 1.3, as with the neck.
+        // Head 1.4, top 1.6: from 1.3, as with the neck, and fit from the
+        // front of what is above that, found by a second walk.
+        assert!(span_near(model.framing().face, 1.3, 0.1));
         let eye = preset_eye(&frame(&mut model, json!({ "camera": "face" })));
-        assert!(near(eye, Vec3::new(0.0, 1.45, 0.6157884), 1e-4), "{eye}");
+        assert!(near(eye, Vec3::new(0.0, 1.45, 0.7157884), 1e-4), "{eye}");
     }
 
     #[test]
@@ -693,7 +827,7 @@ mod tests {
         assert_eq!(frame.canvas, Some([1080.0, 1920.0]));
         assert!(near(
             preset_eye(&frame),
-            Vec3::new(0.0, 1.45, 0.6157884),
+            Vec3::new(0.0, 1.45, 0.7157884),
             1e-4
         ));
         assert_eq!(frame.lights.unwrap().ambient[3], [1.0; 3]);

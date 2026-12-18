@@ -50,8 +50,9 @@
 //!   `stepping`).
 //! - **The camera** (see `camera`) frames the avatar at rest: what a
 //!   third-person camera sees, every vertex of every visible draw skinned
-//!   at rest without morphs, bounded once when the model opens (without a
-//!   visible vertex, the humanoid's bones at rest). Past
+//!   at rest without morphs, bounded once when the model opens with the
+//!   front of the `bust` and `face` spans (without a visible vertex, the
+//!   humanoid's bones at rest). Past
 //!   [`FRAMING_VISITS`], an unskinned draw is bounded by its mesh's
 //!   corners instead. The frame answers `data.canvas`, else [`CANVAS`],
 //!   and the lights `data` asks for.
@@ -71,7 +72,7 @@
 //! (motions and tracks), constraints, the lookAt, expressions, spring bones, then world
 //! matrices.
 
-use crate::camera::{self, Framing, check_lights, frame_canvas};
+use crate::camera::{self, Framing, Span, check_lights, frame_canvas};
 use crate::constraints::Constraints;
 use crate::document::{Document, LoadError, read_file};
 use crate::expressions::{Applied, ExpressionKey, Expressions, read_expressions};
@@ -80,7 +81,7 @@ use crate::geometry::{
     Accessors, At, DEFAULT_TANGENT_WARNINGS, GEOMETRY_BUDGET, GeometryShading, draws_triangles,
     geometry_bytes, inverse_binds, primitive_geometry,
 };
-use crate::humanoid::Humanoid;
+use crate::humanoid::{HumanBone, Humanoid};
 use crate::look_at::LookAt;
 use crate::materials::{materials, texture_cache_dir};
 use crate::meta::usage_notices;
@@ -1094,14 +1095,13 @@ fn bounds_margin(rest: &[Mat4], framing: &Framing) -> f32 {
 
 /// What the camera presets frame: the bounds of every vertex of every
 /// visible draw at rest, skinned by the skins' joints at `rest` (world
-/// matrices by node) without morphs, else placed by its node. Without a
-/// visible vertex, the bounds of the humanoid's bones at rest.
+/// matrices by node) without morphs, else placed by its node, and the
+/// front of the `bust` and `face` spans in them. Without a visible vertex,
+/// the humanoid's bones at rest. Also the vertices transformed.
 ///
-/// Every draw of a skinned geometry has the same points (the geometry
-/// fixes the mesh and the skin, and the node's transform is ignored), so
-/// each is walked once. An unskinned draw is walked while the vertices
-/// transformed stay within `cap`; past it, the 8 corners of its mesh's
-/// bounds are placed by its node instead. Also the vertices transformed.
+/// The spans' bottoms come from the bones, so one walk finds their fronts
+/// with the bounds; only `face` without a neck starts from the bounds'
+/// top, and walks again once that is known.
 fn framing(
     draws: &Draws,
     skins: &[SkinSource],
@@ -1109,9 +1109,91 @@ fn framing(
     humanoid: &Humanoid,
     cap: u64,
 ) -> (Framing, u64) {
+    let at = |bone: HumanBone| rest[humanoid.required(bone)].w_axis.truncate();
+    let neck = humanoid
+        .node(HumanBone::Neck)
+        .map(|neck| rest[neck].w_axis.y);
+    let mut bust = SpanFront::new(at(HumanBone::Spine).y);
+    let mut face = neck.map(SpanFront::new);
+    let mut bounds: Option<(Vec3, Vec3)> = None;
+    let mut visits = rest_points(draws, skins, rest, humanoid, cap, &mut |min, max| {
+        bounds = Some(match bounds {
+            Some((low, high)) => (low.min(min), high.max(max)),
+            None => (min, max),
+        });
+        bust.include(max);
+        if let Some(face) = &mut face {
+            face.include(max);
+        }
+    });
+    let (bounds_min, bounds_max) = bounds.unwrap_or((Vec3::ZERO, Vec3::ZERO));
+    let face = face.unwrap_or_else(|| {
+        // Without a neck, from below the head by half its height above it.
+        let head = at(HumanBone::Head).y;
+        let mut face = SpanFront::new(head - (bounds_max.y - head) / 2.0);
+        visits += rest_points(draws, skins, rest, humanoid, cap, &mut |_, max| {
+            face.include(max);
+        });
+        face
+    });
+    let span = |front: SpanFront| Span {
+        bottom: front.bottom,
+        // A span with nothing in it frames nothing; the preset says so.
+        front: front.front.unwrap_or(bounds_max.z),
+    };
+    let framing = Framing {
+        bounds_min,
+        bounds_max,
+        bust: span(bust),
+        face: span(face),
+    };
+    (framing, visits)
+}
+
+/// The front (greatest z) of what reaches `bottom` or above.
+struct SpanFront {
+    bottom: f32,
+    front: Option<f32>,
+}
+
+impl SpanFront {
+    fn new(bottom: f32) -> Self {
+        Self {
+            bottom,
+            front: None,
+        }
+    }
+
+    /// Takes in a box whose greatest corner is `max` if it reaches the
+    /// span: its front, which bounds the front of its points in the span.
+    fn include(&mut self, max: Vec3) {
+        if max.y >= self.bottom {
+            self.front = Some(self.front.map_or(max.z, |front| front.max(max.z)));
+        }
+    }
+}
+
+/// Calls `visit` with what every visible draw at rest is made of, as boxes
+/// `(min, max)`: each of its points, skinned by the skins' joints at `rest`
+/// (world matrices by node) without morphs, else placed by its node.
+/// Without a visible vertex, each of the humanoid's bones at rest. Returns
+/// the vertices transformed.
+///
+/// Every draw of a skinned geometry has the same points (the geometry
+/// fixes the mesh and the skin, and the node's transform is ignored), so
+/// each is walked once. An unskinned draw is walked while the vertices
+/// transformed stay within `cap`; past it, it is one box, that of the 8
+/// corners of its mesh's bounds placed by its node.
+fn rest_points(
+    draws: &Draws,
+    skins: &[SkinSource],
+    rest: &[Mat4],
+    humanoid: &Humanoid,
+    cap: u64,
+    visit: &mut dyn FnMut(Vec3, Vec3),
+) -> u64 {
     let mut visits = 0u64;
-    // By geometry: the bounds of its points skinned at rest, once walked.
-    let mut skinned_bounds: Vec<Option<Option<(Vec3, Vec3)>>> = vec![None; draws.geometries.len()];
+    let mut walked = vec![false; draws.geometries.len()];
     let skinning: Vec<Vec<Mat4>> = skins
         .iter()
         .map(|skin| {
@@ -1122,13 +1204,7 @@ fn framing(
                 .collect()
         })
         .collect();
-    let mut bounds: Option<(Vec3, Vec3)> = None;
-    let include = |bounds: &mut Option<(Vec3, Vec3)>, point: Vec3| {
-        *bounds = Some(match *bounds {
-            Some((min, max)) => (min.min(point), max.max(point)),
-            None => (point, point),
-        });
-    };
+    let mut any = false;
     for (source, info) in draws.sources.iter().zip(&draws.infos) {
         if !source.visible {
             continue;
@@ -1138,68 +1214,65 @@ fn framing(
             .skin
             .zip(geometry.joints.as_ref().zip(geometry.weights.as_ref()));
         let count = geometry.positions.len() as u64;
-        let points = match skinned {
+        match skinned {
             Some((skin, (joints, weights))) => {
-                *skinned_bounds[info.geometry].get_or_insert_with(|| {
-                    visits += count;
-                    let mut own = None;
-                    for (vertex, &position) in geometry.positions.iter().enumerate() {
-                        let position = Vec3::from(position);
-                        let point = joints[vertex]
-                            .iter()
-                            .zip(weights[vertex])
-                            .filter(|(_, weight)| *weight != 0.0)
-                            .filter_map(|(&joint, weight)| {
-                                let matrix = skinning[skin].get(usize::from(joint))?;
-                                Some(matrix.transform_point3(position) * weight)
-                            })
-                            .sum();
-                        include(&mut own, point);
-                    }
-                    own
-                })
+                if std::mem::replace(&mut walked[info.geometry], true) {
+                    continue;
+                }
+                visits += count;
+                for (vertex, &position) in geometry.positions.iter().enumerate() {
+                    let position = Vec3::from(position);
+                    let point = joints[vertex]
+                        .iter()
+                        .zip(weights[vertex])
+                        .filter(|(_, weight)| *weight != 0.0)
+                        .filter_map(|(&joint, weight)| {
+                            let matrix = skinning[skin].get(usize::from(joint))?;
+                            Some(matrix.transform_point3(position) * weight)
+                        })
+                        .sum();
+                    any = true;
+                    visit(point, point);
+                }
             }
             None if visits.saturating_add(count) <= cap => {
                 visits += count;
                 let world = rest[source.node];
                 for &position in &geometry.positions {
-                    include(&mut bounds, world.transform_point3(Vec3::from(position)));
+                    let point = world.transform_point3(Vec3::from(position));
+                    any = true;
+                    visit(point, point);
                 }
-                None
             }
-            None => draws.bounds[source.mesh].and_then(|(min, max)| {
+            None => {
+                let Some((min, max)) = draws.bounds[source.mesh] else {
+                    continue;
+                };
                 let world = rest[source.node];
-                let mut own = None;
+                let (mut low, mut high) = (Vec3::INFINITY, Vec3::NEG_INFINITY);
                 for corner in 0..8u32 {
                     let pick = |bit: u32, low: f32, high: f32| {
                         if corner & bit == 0 { low } else { high }
                     };
-                    let point = Vec3::new(
+                    let corner = world.transform_point3(Vec3::new(
                         pick(1, min.x, max.x),
                         pick(2, min.y, max.y),
                         pick(4, min.z, max.z),
-                    );
-                    include(&mut own, world.transform_point3(point));
+                    ));
+                    (low, high) = (low.min(corner), high.max(corner));
                 }
-                own
-            }),
-        };
-        if let Some((min, max)) = points {
-            include(&mut bounds, min);
-            include(&mut bounds, max);
+                any = true;
+                visit(low, high);
+            }
         }
     }
-    if bounds.is_none() {
+    if !any {
         for &node in humanoid.bones.values() {
-            include(&mut bounds, rest[node].w_axis.truncate());
+            let bone = rest[node].w_axis.truncate();
+            visit(bone, bone);
         }
     }
-    let (bounds_min, bounds_max) = bounds.unwrap_or((Vec3::ZERO, Vec3::ZERO));
-    let framing = Framing {
-        bounds_min,
-        bounds_max,
-    };
-    (framing, visits)
+    visits
 }
 
 /// By node: whether it is in the default scene (else scene 0), which is
@@ -1532,9 +1605,15 @@ mod tests {
         let bounds = pose_bounds(&nodes, 0.5);
         assert_eq!(bounds.min, [-1.5, -0.5, -0.5]);
         assert_eq!(bounds.max, [1.5, 2.5, 3.5]);
+        let span = Span {
+            bottom: 2.0,
+            front: 0.1,
+        };
         let framing = Framing {
             bounds_min: Vec3::new(-1.2, 0.0, -0.1),
             bounds_max: Vec3::new(1.0, 2.6, 3.0),
+            bust: span,
+            face: span,
         };
         // 0.2 past the nodes in −x, 0.6 in +y; inside them elsewhere.
         assert!((bounds_margin(&nodes, &framing) - 0.6).abs() < 1e-6);
@@ -1600,7 +1679,7 @@ mod tests {
         // The `full` preset (see `camera`).
         assert!(
             Mat4::from_cols_array(&frame.camera.unwrap().view).abs_diff_eq(
-                Mat4::from_translation(Vec3::new(0.0, -0.8, -3.2842047)),
+                Mat4::from_translation(Vec3::new(0.0, -0.8, -3.3842047)),
                 1e-5
             )
         );
