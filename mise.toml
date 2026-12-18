@@ -1,0 +1,6 @@
+# Node.js and pnpm for building the plugin with @celesta.studio/plugin-build
+# (`pnpm build`) and the component module's tests (`pnpm test`).
+# Rust comes from rustup (https://rustup.rs).
+[tools]
+node = "26.13.0"
+pnpm = "12.24.0"

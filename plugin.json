@@ -1,0 +1,19 @@
+{
+  "id": "example.obj",
+  "version": "0.1.0",
+  "celesta": ">=0.12.0, <0.13.0",
+  "license": "MIT OR Apache-2.0",
+  "module": "js/src/index.ts",
+  "cargoPackage": "celesta-plugin-obj",
+  "licenses": ["LICENSE-MIT", "LICENSE-APACHE"],
+  "skills": ["skills/example-obj"],
+  "components": [
+    {
+      "name": "Obj",
+      "label": "OBJ model",
+      "src": "model",
+      "extensions": ["obj"],
+      "aspect": 1.7777778
+    }
+  ]
+}

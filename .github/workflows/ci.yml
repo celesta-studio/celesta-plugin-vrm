@@ -1,0 +1,87 @@
+# Checks every push and pull request: formatting and clippy once, the
+# program's tests on each system the plugin is published for, and the
+# component module's tests and the plugin's build once (they are the same
+# everywhere).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@v1
+        with:
+          toolchain: stable
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2.9.3
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+
+  test:
+    name: Test (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: linux-x86_64, runner: ubuntu-22.04 }
+          - { target: macos-aarch64, runner: macos-15 }
+          - { target: windows-x86_64, runner: windows-2025 }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@v1
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@v2.9.3
+      - name: Install Mesa's software renderer (Linux)
+        if: runner.os == 'Linux'
+        # Mesa's software Vulkan driver (lavapipe), so the render test draws
+        # without a GPU.
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers
+      - name: Test
+        env:
+          # Linux has lavapipe: the render test must run there, not skip.
+          CELESTA_REQUIRE_GPU: ${{ runner.os == 'Linux' && '1' || '0' }}
+        run: cargo test --locked
+
+  module:
+    name: Test the component module and build the plugin
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@v1
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@v2.9.3
+      # Node.js and pnpm as mise.toml pins them.
+      - uses: jdx/mise-action@v5.6.0
+        with:
+          version: 2026.12.6
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      # @celesta.studio/plugin-build checks that plugin.json's version is
+      # Cargo.toml's and that its celesta range covers the Celesta the
+      # plugin is built with, and type-checks the module's declarations.
+      - run: pnpm build

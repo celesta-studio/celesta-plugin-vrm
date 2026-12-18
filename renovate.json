@@ -1,0 +1,82 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    ":maintainLockFilesWeekly"
+  ],
+  "vulnerabilityAlerts": {
+    "labels": [
+      "security"
+    ]
+  },
+  "osvVulnerabilityAlerts": true,
+  "dependencyDashboard": {
+    "osvVulnerabilitySummary": "unresolved"
+  },
+  "customManagers": [
+    {
+      "description": "The mise that jdx/mise-action installs: an input of the action, not a version of it.",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/[^/]+\\.yml$/"
+      ],
+      "matchStrings": [
+        "uses: jdx/mise-action@[^\\n]+\\n\\s+with:\\n\\s+version: (?<currentValue>\\d+\\.\\d+\\.\\d+)"
+      ],
+      "depNameTemplate": "mise",
+      "packageNameTemplate": "jdx/mise",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>\\d+\\.\\d+\\.\\d+)$"
+    }
+  ],
+  "ignorePaths": [
+    "**/node_modules/**"
+  ],
+  "packageRules": [
+    {
+      "description": "pnpm refuses packages younger than its minimumReleaseAge (1 day by default), so a younger update fails pnpm install in CI. Waiting longer also leaves room for the dependencies it pulls in, released alongside it, and for npm's 72-hour unpublish window. Crates and actions wait as long, for the same reason. Runtimes (Node.js, Rust) are not held back.",
+      "matchDatasources": [
+        "npm",
+        "crate",
+        "github-tags"
+      ],
+      "minimumReleaseAge": "3 days"
+    },
+    {
+      "description": "pnpm, as mise.toml pins it.",
+      "matchDepNames": [
+        "pnpm"
+      ],
+      "groupName": "pnpm",
+      "separateMajorMinor": false
+    },
+    {
+      "description": "Node.js, as mise.toml pins it.",
+      "matchDepNames": [
+        "node"
+      ],
+      "groupName": "Node.js",
+      "separateMajorMinor": false
+    },
+    {
+      "description": "Celesta's npm packages (@celesta.studio/*) and its crates (those from github.com/celesta-studio/Celesta) move together: @celesta.studio/plugin-build refuses to build unless plugin.json's celesta range covers both its own version and Cargo.lock's celesta-plugin, so a new minor release needs both, and that range, moved at once. One pull request for them.",
+      "matchDatasources": [
+        "npm"
+      ],
+      "matchPackageNames": [
+        "@celesta.studio/*"
+      ],
+      "groupName": "Celesta"
+    },
+    {
+      "description": "Celesta's crates, in the same group as its npm packages (see above).",
+      "matchDatasources": [
+        "crate"
+      ],
+      "matchSourceUrls": [
+        "https://github.com/celesta-studio/Celesta"
+      ],
+      "groupName": "Celesta"
+    }
+  ]
+}

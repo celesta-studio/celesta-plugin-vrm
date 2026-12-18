@@ -1,0 +1,129 @@
+# Publishes the plugin to the Celesta plugin registry when a version tag
+# (v1.2.3) is pushed: builds it on each system in PLUGIN_TARGETS, then
+# celesta-studio/publish-plugin-action attests the archives and sends them.
+# @celesta.studio/plugin-build builds each system's program and writes its
+# archive.
+#
+# The registry accepts this workflow once the plugin's id is registered to
+# this repository and this file (`.github/workflows/publish.yml`) on the
+# registry's website: keep the file's name, or register the new one. It holds
+# no secret: GitHub's OIDC token says which repository and workflow is
+# publishing.
+name: Publish
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  # Every system the plugin is published for: one per build job below.
+  PLUGIN_TARGETS: linux-x86_64,macos-aarch64,windows-x86_64
+
+jobs:
+  check:
+    name: Check the version
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      # vMAJOR.MINOR.PATCH with an optional pre-release (v0.2.0-rc.1), and no
+      # build metadata: the registry refuses `+build`. The tag, plugin.json,
+      # Cargo.toml, and package.json give one version.
+      - env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          number='(0|[1-9][0-9]*)'
+          identifier='(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)'
+          if [[ ! "$TAG" =~ ^v$number\.$number\.$number(-$identifier(\.$identifier)*)?$ ]]; then
+            echo "::error::$TAG is not vMAJOR.MINOR.PATCH or vMAJOR.MINOR.PATCH-PRERELEASE"
+            exit 1
+          fi
+          manifest=$(jq -r .version plugin.json)
+          module=$(jq -r .version package.json)
+          package=$(sed -n '/^\[package\]/,/^\[/s/^version = "\(.*\)"$/\1/p' Cargo.toml)
+          if [ "$TAG" != "v$manifest" ] || [ "$manifest" != "$package" ] || [ "$manifest" != "$module" ]; then
+            echo "::error::tag $TAG, plugin.json $manifest, Cargo.toml $package and package.json $module must give one version"
+            exit 1
+          fi
+
+  build:
+    name: Build (${{ matrix.target }})
+    needs: check
+    strategy:
+      matrix:
+        include:
+          # One per PLUGIN_TARGETS. Linux builds on the oldest runner, so the
+          # program runs on glibc 2.35 and later.
+          - { target: linux-x86_64, runner: ubuntu-22.04 }
+          - { target: macos-aarch64, runner: macos-15 }
+          - { target: windows-x86_64, runner: windows-2025 }
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@v1
+        with:
+          toolchain: stable
+      # Node.js and pnpm as mise.toml pins them, for
+      # @celesta.studio/plugin-build.
+      - uses: jdx/mise-action@v5.6.0
+        with:
+          version: 2026.12.6
+      - run: pnpm install --frozen-lockfile
+      # dist/archives/<plugin id>/<target>.zip. Every target's manifest names
+      # every target's program, so the archives carry the same manifest.
+      - run: pnpm exec celesta-plugin-build --targets "$PLUGIN_TARGETS" --registry dist/archives
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: archive-${{ matrix.target }}
+          path: dist/archives
+          if-no-files-found: error
+
+  publish:
+    name: Publish to the registry
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      # The registry's sign-in, and the attestation's signature.
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      # Every target's archive together: dist/archives/<plugin id>/<target>.zip.
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: archive-*
+          path: dist/archives
+          merge-multiple: true
+
+      # The action checks that the archives carry one manifest whose id is
+      # their folder's; this checks that none of the targets is missing.
+      - name: Check every target was built
+        run: |
+          id=$(jq -r .id plugin.json)
+          IFS=, read -ra targets <<< "$PLUGIN_TARGETS"
+          expected=$(printf '%s\n' "${targets[@]}" | sort | paste -sd ' ' -)
+          built=$(find "dist/archives/$id" -name '*.zip' -exec basename {} .zip \; | sort | paste -sd ' ' -)
+          if [ "$expected" != "$built" ]; then
+            echo "::error::PLUGIN_TARGETS names [$expected], but [$built] were built"
+            exit 1
+          fi
+
+      # Attests the archives, then sends them with the workflow's OIDC token.
+      # A re-run after the version was published skips it.
+      - uses: celesta-studio/publish-plugin-action@v1.0.0
+        with:
+          archives: dist/archives
