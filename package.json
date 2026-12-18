@@ -1,6 +1,6 @@
 {
   "name": "celesta-plugin-vrm",
-  "version": "0.12.1",
+  "version": "0.1.0",
   "private": true,
   "description": "Builds the VRM plugin with @celesta.studio/plugin-build and tests its component module, <Vrm> (js/). The module is type-checked against the react and @celesta.studio/* packages installed here; the build leaves them to the Celesta that loads the plugin.",
   "license": "MIT OR Apache-2.0",

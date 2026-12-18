@@ -6,7 +6,7 @@ description = "A Celesta content plugin that draws VRM 1.0 avatars as 3D scenes 
 # The plugin's version: plugin.json's and package.json's `version` must be
 # the same (@celesta.studio/plugin-build refuses a plugin.json that differs,
 # and publish.yml a tag that differs from any of them).
-version = "0.12.1"
+version = "0.1.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/celesta-studio/celesta-plugin-vrm"
