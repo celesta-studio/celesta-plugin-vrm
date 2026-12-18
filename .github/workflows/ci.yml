@@ -74,7 +74,8 @@ jobs:
         run: |
           set -o pipefail
           cargo test --locked --no-fail-fast -- --show-output 2>&1 | tee "$RUNNER_TEMP/test.log"
-          grep -h 'skipping GPU test' "$RUNNER_TEMP/test.log" | sort | uniq -c | while read -r line; do
+          # grep exits 1 when nothing skipped, which is no failure.
+          { grep -h 'skipping GPU test' "$RUNNER_TEMP/test.log" || [ "$?" -eq 1 ]; } | sort | uniq -c | while read -r line; do
             echo "::warning title=GPU test skipped::$line"
           done
 

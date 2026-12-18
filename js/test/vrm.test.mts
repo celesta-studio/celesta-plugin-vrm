@@ -69,6 +69,14 @@ test('lip_sync_smooths_like_live2d', () => {
   assert.deepEqual(expressions, { ...closed, aa: 0.5 });
   // The default smoothing is 2 frames.
   assert.deepEqual(vrmData({ src, blink: false, lipSync: track }, 30, 30).expressions, { ...closed, aa: 0.5 });
+  // A switch on a frame boundary: 61/30 - 1/30 is just under 2, but frame 60
+  // is at 2 s and already open, so `aa` is (3 + 2) / 6, not 3 / 6.
+  const opensAt2: LipSyncTrack = {
+    durationInSeconds: 3,
+    mouthAtSeconds: (seconds) => (seconds < 2 ? 'closed' : 'a'),
+    mouthAtFrame: (frame, fps) => (frame / fps < 2 ? 'closed' : 'a'),
+  };
+  assert.equal(vrmData({ src, blink: false, lipSync: opensAt2 }, 61, 30).expressions?.aa, 5 / 6);
   // Without smoothing it snaps; past the track's vowels the mouth closes.
   assert.deepEqual(vrmData({ src, blink: false, lipSync: track, mouthSmoothing: 0 }, 29, 30).expressions, {
     ...closed,

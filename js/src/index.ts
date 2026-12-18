@@ -511,12 +511,11 @@ function mouthWeights(props: VrmProps, frame: number, fps: number): Partial<Reco
   // The shapes of this frame and the `smoothing` before it, the nearest
   // weighted most, as `<Live2D>` mixes them.
   const smoothing = Math.max(0, Math.round(props.mouthSmoothing ?? 2));
-  const seconds = frame / fps;
   const sums: Partial<Record<Vowel, number>> = {};
   let total = 0;
   for (let back = 0; back <= smoothing; back += 1) {
     const weight = smoothing + 1 - back;
-    const vowel = VOWELS[lipSync.mouthAtSeconds(Math.max(0, seconds - back / fps))];
+    const vowel = VOWELS[lipSync.mouthAtSeconds(Math.max(0, frame - back) / fps)];
     if (vowel) sums[vowel] = (sums[vowel] ?? 0) + weight;
     total += weight;
   }
