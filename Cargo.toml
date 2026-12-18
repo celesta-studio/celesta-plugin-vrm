@@ -1,14 +1,15 @@
 [package]
 # The program Celesta starts. plugin.json's `cargoPackage` names it, and the
-# plugin's folder holds it as `bin/<os>-<arch>/<name>`.
-name = "celesta-plugin-obj"
-description = "A sample Celesta content plugin: draws a Wavefront OBJ model as a 3D scene."
+# plugin's folder holds it as `bin/<os>-<arch>/celesta-plugin-vrm`.
+name = "celesta-plugin-vrm"
+description = "A Celesta content plugin that draws VRM 1.0 avatars as 3D scenes from a process of its own."
 # The plugin's version: plugin.json's and package.json's `version` must be
-# the same (@celesta.studio/plugin-build refuses a plugin.json that differs).
-version = "0.1.0"
+# the same (@celesta.studio/plugin-build refuses a plugin.json that differs,
+# and publish.yml a tag that differs from any of them).
+version = "0.12.1"
 edition = "2024"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/your-name/celesta-plugin-obj"
+repository = "https://github.com/celesta-studio/celesta-plugin-vrm"
 rust-version = "1.89"
 publish = false
 
@@ -16,30 +17,63 @@ publish = false
 # another Cargo workspace).
 [workspace]
 
-# The code calls itself `plugin` whatever the package is named, so renaming
-# the package changes no code. The program (src/main.rs) takes the package's
-# name.
-[lib]
-name = "plugin"
+# Its own `main`: it sets an environment variable before any thread
+# exists, then runs libtest-mimic, which `cargo test` and nextest can list
+# (see the file).
+[[test]]
+name = "process"
+path = "tests/process.rs"
+harness = false
+
+[features]
+# The synthetic VRM builder (src/synthetic.rs) for tests outside the crate.
+synthetic = []
 
 [dependencies]
-# Celesta's crate for content plugins. Its minor version is the Celesta
-# release the plugin is built for, and plugin.json's `celesta` range must
-# cover it and @celesta.studio/plugin-build's version (the build checks):
-# bump them together when you move to a new Celesta release.
-celesta-plugin = "0.12"
+base64 = "0.23.1"
+# Celesta's crates. Their minor version is the Celesta release the plugin is
+# built for, and plugin.json's `celesta` range must cover it and
+# @celesta.studio/plugin-build's version (the build checks): bump them
+# together when you move to a new Celesta release.
+# `KeyframeAnimation` and its easings, for the humanoid tracks.
+celesta-composition = "0.12.1"
+celesta-plugin = "0.12.1"
+glam = "0.34.2"
+gltf = { version = "1.4.1", default-features = false, features = [
+  # A texture whose only image is EXT_texture_webp's has no `source`.
+  "allow_empty_texture",
+  "import",
+  "utils",
+  "names",
+  "extensions",
+  "extras",
+  "KHR_texture_transform",
+  "KHR_materials_unlit",
+  "KHR_materials_emissive_strength",
+] }
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp"] }
+mikktspace = { version = "0.3.0", default-features = false, features = ["glam"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+sha2 = "0.11.0"
+thiserror = "2.0.21"
+# Early (0.1.x), so pinned exactly.
+vrm-spec = "=0.1.1"
+
+[target.'cfg(unix)'.dependencies]
+# geteuid, to check the texture cache is the user's own.
+libc = "0.2.191"
 
 [dev-dependencies]
 # Only for tests that run the plugin as Celesta does: the plugin host starts
 # its program, and the GPU renderer draws what it answers.
-celesta-composition = "0.12"
-celesta-gpu-renderer = "0.12"
-celesta-plugin-host = "0.12"
-tempfile = "3.23"
+celesta-gpu-renderer = "0.12.1"
+celesta-plugin-host = "0.12.1"
+celesta-plugin-vrm = { path = ".", features = ["synthetic"] }
+libtest-mimic = "0.8.2"
+tempfile = "3.27.0"
 
 [profile.release]
-# A smaller program to download; the plugin is not hot enough to need more.
+# A smaller program to download.
 strip = true
 lto = "thin"

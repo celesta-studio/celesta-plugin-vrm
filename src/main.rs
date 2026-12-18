@@ -1,16 +1,15 @@
-//! The program Celesta starts: it serves the plugin over standard input and
-//! output (see `celesta_plugin::protocol`) until Celesta closes its standard
-//! input.
+//! The VRM plugin's process: Celesta starts it and talks to it over stdin
+//! and stdout (see `celesta_plugin::protocol`).
 
-use plugin::{ObjProvider, PLUGIN};
+use celesta_plugin_vrm::{PLUGIN, VrmProvider};
 
 fn main() {
     if let Err(error) = celesta_plugin::serve(
-        &mut ObjProvider::default(),
+        &mut VrmProvider::default(),
         PLUGIN,
         env!("CARGO_PKG_VERSION"),
     ) {
-        eprintln!("{}: {error}", env!("CARGO_PKG_NAME"));
+        eprintln!("celesta-plugin-vrm: {error}");
         std::process::exit(1);
     }
 }

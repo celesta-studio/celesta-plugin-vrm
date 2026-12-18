@@ -10,7 +10,7 @@ fn plugin_json_names_the_plugin_the_program_serves() {
             .expect("plugin.json is JSON");
     assert_eq!(
         source["id"],
-        plugin::PLUGIN,
+        celesta_plugin_vrm::PLUGIN,
         "plugin.json's id must be the PLUGIN the program serves"
     );
 }

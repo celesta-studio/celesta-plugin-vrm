@@ -1,38 +1,54 @@
-# Celesta content plugin template
+# Celesta VRM plugin
 
-A starting point for a [Celesta](https://github.com/celesta-studio/Celesta)
-content plugin: a program that draws a layer of a composition, as 2D
-meshes or a 3D scene, and a component that puts that layer in a
-composition.
+A [Celesta](https://github.com/celesta-studio/Celesta) content plugin that
+draws VRM 1.0 avatars (`.vrm`) as 3D scenes. Like every plugin, it is a
+program of its own: Celesta starts it and talks to it over standard input
+and output (`celesta_plugin::serve`). Compositions put an avatar in a scene
+with its component, `<Vrm>`, imported as `@celesta-plugin/vrm`.
 
-It comes as a working plugin, `example.obj`, whose `<Obj>` component draws
-a [Wavefront OBJ](https://en.wikipedia.org/wiki/Wavefront_.obj_file) model
-(`.obj`) as a 3D scene, turned by keyframes, read in plain Rust. It has
-tests that run the program through Celesta's own plugin host and GPU
-renderer, and CI on Linux, macOS, and Windows. It is built with
-[`@celesta.studio/plugin-build`](https://www.npmjs.com/package/@celesta.studio/plugin-build).
+It draws the avatar with MToon, lit glTF metallic-roughness PBR, and unlit
+materials, expressions, eyes following a gaze target, a camera framed from
+the humanoid, and its reference light, and reports the model's usage terms
+as notices. VRM animation clips (`.vrma`) and keyframed bone tracks move
+it, its node constraints follow, and its spring bones swing on a fixed
+60 Hz clock, so any frame is the same however it is reached. How it works,
+what it leaves out, and where it differs from UniVRM:
+[`docs/handoff/`](docs/handoff/), starting with
+[`2026-11-03-plugin-vrm.md`](docs/handoff/2026-11-03-plugin-vrm.md) and
+[`2026-11-03-plugin-vrm-motion.md`](docs/handoff/2026-11-03-plugin-vrm-motion.md).
+Those notes were written while the plugin lived in Celesta's repository,
+as `plugins/vrm`; their paths are that repository's.
 
-## Make it yours
+## Using it
 
-1. Create a repository from this template (**Use this template** on GitHub).
-2. Rename it. `pnpm build` checks that `plugin.json` and `Cargo.toml`
-   agree, and `cargo test` that `plugin.json`'s `id` is `PLUGIN`:
+Install it from the Celesta plugin registry for a project:
 
-   | File | What to change |
-   | --- | --- |
-   | `plugin.json` | `id`: `<your GitHub login>.<name>`, lowercase (the registry takes only ids under your login). `cargoPackage`: the new Cargo package's name. `license`, and `components` (see [The code](#the-code)). |
-   | `src/lib.rs` | `PLUGIN`: the new `id`. |
-   | `Cargo.toml` | `name`, such as `celesta-plugin-acme-gltf`. `description` and `repository`. |
-   | `package.json` | `name`, as `Cargo.toml`'s. |
-   | `js/src/index.ts` | The `plugin` the component's layer names: the new `id`. |
-   | `skills/` | The skill's folder and its `name`, and `skills` in `plugin.json` (see [The skill](#the-skill)). |
-   | `LICENSE-MIT` | The copyright holder. Use another license if you like, and say so in `plugin.json`'s `license` (an SPDX expression) and `Cargo.toml`. |
+```sh
+celesta plugin add vrm
+```
 
-   Then run `cargo test` once, which updates `Cargo.lock` for the new
-   name, and commit it.
-3. Write your plugin: open your format and answer frames in `src/lib.rs`,
-   and send what your component's props say from `js/src/` (see
-   [The code](#the-code)).
+or for every project with `celesta plugin install --global vrm`. Then:
+
+```tsx
+import { Vrm } from '@celesta-plugin/vrm';
+
+<Vrm src="./avatar.vrm" camera="bust" lookAt="camera" expressions={{ happy: 0.4 }} mouth="a" />
+```
+
+The component's props, and what it throws, are in its Agent Skill,
+[`skills/celesta-vrm/SKILL.md`](skills/celesta-vrm/SKILL.md), and in
+Celesta's user guide.
+
+## Opening files
+
+- A `.vrm` is a binary glTF file with the `VRMC_vrm` 1.0 extension, its
+  buffers inside the file.
+- A VRM 0.x file (the `VRM` extension) is refused with a message saying so:
+  convert it to VRM 1.0 with UniVRM or the VRM Add-on for Blender.
+- A file without `VRMC_vrm`, or whose humanoid lacks a bone VRM 1.0
+  requires, is refused, naming what is wrong. As in UniVRM, the
+  extensions' `specVersion` is not checked: a file is read as 1.0
+  whatever its version says.
 
 ## Develop
 
@@ -45,135 +61,146 @@ pnpm install
 cargo test                                  # the program's tests, through Celesta's plugin host and renderer
 cargo fmt --check                           # rustfmt and clippy, as CI runs them
 cargo clippy --all-targets -- -D warnings
-pnpm test                                   # type-checks the component module and runs its tests
-pnpm build                                  # builds the plugin folder Celesta loads
+pnpm test                                   # type-checks <Vrm> and the demos, and runs the module's tests
+pnpm build                                  # builds the plugin folder Celesta loads, dist/vrm
 ```
 
-The render test draws with the GPU. Without one it is skipped with a
-message; CI on Linux installs Mesa's software renderer and sets
-`CELESTA_REQUIRE_GPU=1`, so there it runs.
+The program depends on Celesta's crates from crates.io (`celesta-plugin`,
+and `celesta-composition` for keyframed tracks), and its tests on
+`celesta-plugin-host` and `celesta-gpu-renderer`. To try a change of
+Celesta's that is not released yet, add a `[patch.crates-io]` table naming
+a Celesta checkout's `crates/*` in `.cargo/config.toml`, which Git ignores.
 
-### Try it in Celesta
+The tests draw through Celesta's GPU renderer. Without a GPU adapter the
+GPU tests return early; `CELESTA_REQUIRE_GPU=1` makes them fail instead.
+CI on Linux installs Mesa's software renderer and sets it, so there they
+run.
 
 `pnpm build` runs
 [`@celesta.studio/plugin-build`](https://www.npmjs.com/package/@celesta.studio/plugin-build):
-it builds the program with Cargo, type-checks the component module against
-the `react` and `@celesta.studio/*` packages `package.json` installs and
-bundles it, and writes the manifest from `plugin.json`, into the plugin
-folder `dist/<id>/`. Celesta loads it from `--plugin-dir dist`,
-`CELESTA_PLUGIN_PATH`, or a folder added in the app's Plugins tab. Then, in
-Celesta, choose **Reload Plugins**, allow the plugin when it asks, and add
-an **OBJ model** from the Add menu; or export [`demo.tsx`](demo.tsx):
+it builds the program with Cargo, type-checks `<Vrm>` against the `react`
+and `@celesta.studio/*` packages `package.json` installs and bundles it,
+and writes the manifest from `plugin.json`, into `dist/vrm/`. Celesta loads
+it from `--plugin-dir dist`, `CELESTA_PLUGIN_PATH`, or a folder added in
+the app's Plugins tab; choose **Reload Plugins** and allow the plugin when
+it asks.
+
+## The demos
+
+[`demo.tsx`](demo.tsx) shows Seed-san in full view, playing a three-second
+VRM clip once and holding its last pose for one second, with a nod and
+mouth shapes added separately. The clip moves the right arm, eyes, and
+facial expressions. It needs two files in `assets/`, which Git ignores:
+
+- `Seed-san.vrm` (VRM Public License 1.0), from
+  [vrm-c/vrm-specification](https://github.com/vrm-c/vrm-specification)'s
+  `samples/Seed-san/vrm`.
+- `test.vrma`, the VRM animation the plugin's tests use, from
+  [pixiv/three-vrm](https://github.com/pixiv/three-vrm)'s
+  `packages/three-vrm-animation/examples/models`. To try another `.vrma`,
+  change the demo's `motion` path.
 
 ```sh
-celesta export --react demo.tsx demo.mp4 --plugin-dir dist
+pnpm build
+celesta export --react demo.tsx seed-san.mp4 --plugin-dir dist
 ```
+
+[`demo-space.tsx`](demo-space.tsx) puts two avatars in one `<Scene3D>`, one
+walking a circle around the other, so that it passes in front of it and
+behind it. It reads the same `Seed-san.vrm`:
+
+```sh
+celesta export --react demo-space.tsx space.png --frame 45 --plugin-dir dist
+```
+
+Without a model at hand, the avatar the tests run on can stand in for one:
+`cargo run --example synthetic-avatar -- assets/Seed-san.vrm` writes it (a
+few coloured boxes with a humanoid skeleton) where the demos look.
+
+## VRM animation clips
+
+`<Vrm src="./avatar.vrm" motion="./wave.vrma" />` plays one VRMA clip
+(`VRMC_vrm_animation` 1.0) once from frame 0 of its sequence, then holds
+the last pose. Use `motions` instead for loops and timed transitions
+(`fadeIn`, linear unless `fadeInEasing` names a keyframe easing); giving
+both props throws. A clip's gaze plays unless you set `lookAt` to direct
+the eyes yourself. No clips are in the repository, and none may be
+committed: keep them in `assets/` (ignored by Git) or next to your
+composition. Two sources:
+
+- `test.vrma`, from [pixiv/three-vrm](https://github.com/pixiv/three-vrm)'s
+  `packages/three-vrm-animation/examples/models` (MIT, © pixiv Inc.): a
+  short clip, the one the tests and the demo use.
+- VRoid Project's VRMA motion pack, free on BOOTH (pixiv): seven
+  motion-capture clips. Its terms allow free use, commercial use included,
+  but not redistributing the files, and ask for the credit
+  「キャラクターアニメーション: ピクシブ株式会社 VRoidプロジェクト」 where a work
+  using them is published.
+
+## Tests and sample models
+
+Every test runs on a small VRM 1.0 avatar built in code
+([`src/synthetic.rs`](src/synthetic.rs)), so no model is committed. Other
+crates can build it too with the `synthetic` feature.
+
+Tests that also check real avatars read them from the folder
+`CELESTA_VRM_SAMPLES_DIR` names, which holds `Seed-san.vrm`,
+`VRM1_Constraint_Twist_Sample.vrm`,
+`VRMC_materials_mtoon_UV_Animation_Test.vrm`, and `test.vrma`. Without the
+variable they print `skipped: CELESTA_VRM_SAMPLES_DIR is not set` and pass.
+Never commit those files.
 
 ## The code
 
 | Path | What it is |
 | --- | --- |
-| `plugin.json` | The plugin's id, version, the Celesta versions it works with (`celesta`), its license, its component module and Cargo package, its skills, and the components the desktop app's Add menu offers. `@celesta.studio/plugin-build` writes Celesta's manifest, `celesta-plugin.json`, from it. |
-| `package.json` | The build (`pnpm build`) and the component module's tests (`pnpm test`), and the `react` and `@celesta.studio/*` packages the module is type-checked against. |
-| `src/main.rs` | The program Celesta starts. It serves the plugin with `celesta_plugin::serve` until Celesta closes its standard input. |
-| `src/lib.rs` | The plugin: `ObjProvider`, a `ContentProvider`, which opens a model and answers each frame. |
-| `src/obj.rs` | The file format, which knows nothing of Celesta. Replace it with your own format's code or a library. |
-| `src/lit.wgsl` | The model's material: WGSL against Celesta's scene material interface. |
-| `js/src/index.ts` | The component, `<Obj>`: a `<PluginLayer>` naming the plugin, the model file, and the layer's data. |
-| `js/src/data.ts` | What the component sends as the layer's data, apart from Celesta, so its tests import it alone. |
-| `skills/example-obj/` | An Agent Skill that tells agents how to use the component. |
-| `models/cube.obj` | The sample model, for the tests and the demo. |
-| `tests/process.rs` | The plugin as Celesta sees it: the plugin host starts the program from a plugin folder and gets the provider's answers, and the GPU renderer draws them. |
-| `tests/plugin_json.rs` | `plugin.json`'s `id` is `PLUGIN`. The build checks the rest of `plugin.json`. |
-
-A content plugin has two parts:
-
-- **The component** (`js/`) puts a layer in a composition with
-  `<PluginLayer>` from `@celesta.studio/react`: `plugin` is the plugin's
-  id, `assets` the files the program reads by name (`model` here), and
-  `data` the JSON the program gets with each frame. The other props place
-  the layer, as any layer's do. The build bundles the component into the
-  plugin folder, leaving its `react` and `@celesta.studio/*` imports to the
-  Celesta that loads it. Entries import it as `@celesta-plugin/<id>`.
-- **The program** (`src/`) answers Celesta over standard input and output.
-  `ContentProvider::open` reads the layer's assets and returns the model's
-  fixed part: 2D meshes, or a 3D scene (geometry, materials, textures);
-  `frame` returns the model at a time, as the layer's data says: where
-  each draw is, the camera, and the lights. A frame must depend only on
-  the model, the time, and the data: Celesta asks in any order, and asks
-  again for a frame it has had. `close` forgets a model.
-
-A component in `plugin.json`'s `components` is offered in the desktop
-app's Add menu. `"src": "model"` asks for a file of the `extensions` it
-lists and writes `src`; `aspect` is the layer's width over its height,
-which must be the shape the program's canvas has (16:9, `CANVAS` in
-`src/lib.rs`).
-
-Celesta's user guide describes content plugins in
-[Write a plugin](https://celesta.natsuneko.cat/en/docs/plugin-development/).
-The program's types are documented in the
-[`celesta-plugin`](https://docs.rs/celesta-plugin) crate. Celesta's own
-[`examples/plugins`](https://github.com/celesta-studio/Celesta/tree/main/examples/plugins)
-show 2D meshes (`flag`) and a toon-shaded scene with an outline
-(`turntable`).
-
-### The skill
-
-A plugin can bring [Agent Skills](https://celesta.natsuneko.cat/en/docs/plugin-registry/#agent-skills)
-for the agents that write compositions with it. Each folder `skills`
-lists in `plugin.json` holds a `SKILL.md` whose front matter gives `name`,
-the folder's name (lowercase letters, digits, and `-`), and `description`,
-each on one line. Say what the component draws, its props, and its errors.
+| `plugin.json` | The plugin's id (`vrm`), version, the Celesta versions it works with (`celesta`), its license, its component module and Cargo package, its skill, and the component the desktop app's Add menu offers. `@celesta.studio/plugin-build` writes Celesta's manifest from it. |
+| `src/main.rs` | The program Celesta starts: `VrmProvider` served with `celesta_plugin::serve`. |
+| `src/provider.rs` | `VrmProvider`, the `ContentProvider`: opens avatars, answers frames from the layer's data. |
+| `src/model.rs`, `src/geometry.rs`, `src/materials.rs`, `src/mtoon.rs`, `src/pbr.rs` | The avatar as a 3D scene: meshes, skins, morphs, and MToon, PBR, and unlit materials (`mtoon.wgsl`, `pbr.wgsl`). |
+| `src/expressions.rs`, `src/look_at.rs`, `src/camera.rs` | Expressions, gaze, and the camera and lights. |
+| `src/vrma.rs`, `src/motion.rs`, `src/tracks.rs`, `src/constraints.rs`, `src/springs.rs`, `src/stepping.rs` | Motion: VRMA clips, their timing, bone tracks, node constraints, and spring bones on a fixed clock. |
+| `src/texture_cache.rs` | Decoded textures cached on disk (`CELESTA_VRM_TEXTURE_CACHE`). |
+| `src/synthetic.rs` | The avatar the tests build in code (the `synthetic` feature). |
+| `js/src/index.ts` | `<Vrm>`: a `<PluginLayer>` naming the plugin, the model file, and the layer's data (`vrmData`). |
+| `skills/celesta-vrm/` | The Agent Skill that tells agents how to use `<Vrm>`. |
+| `tests/` | The program as Celesta runs it (`process.rs`), drawn by the GPU renderer (`render.rs`, `mtoon.rs`), and real avatars (`samples.rs`). |
 
 ## Publish
 
-`publish.yml` publishes the plugin to the Celesta plugin registry when you
-push a tag `v<version>`.
+`publish.yml` publishes the plugin to the Celesta plugin registry when a
+tag `v<version>` is pushed. The registry must allow this repository's
+`.github/workflows/publish.yml` to publish `vrm`.
 
-1. Sign in to the registry with GitHub, claim your publisher name, and
-   register the plugin's id to this repository and the workflow file
-   `.github/workflows/publish.yml`. The repository must be public: every
-   archive carries a GitHub build attestation, which the registry checks.
-2. Set the same version in `plugin.json`, `Cargo.toml`, and
-   `package.json` (`pnpm build` checks `plugin.json` against `Cargo.toml`),
-   commit, and push a matching tag:
+1. Set the same version in `plugin.json`, `Cargo.toml`, and `package.json`
+   (`pnpm build` checks `plugin.json` against `Cargo.toml`), commit, and
+   push a matching tag:
 
    ```sh
-   git tag v0.1.0
-   git push origin v0.1.0
+   git tag v0.12.2
+   git push origin v0.12.2
    ```
 
 The workflow checks the tag against the three versions, builds the plugin
-on Linux (x86-64), macOS (Apple silicon), and Windows (x86-64), one archive
-for each (`celesta-plugin-build --registry` writes it to
-`dist/archives/<id>/<target>.zip`),
-and hands them to
+on Linux, macOS (Apple silicon), and Windows, for x86-64 and arm64 but
+macOS, one archive for each, and hands them to
 [celesta-studio/publish-plugin-action](https://github.com/celesta-studio/publish-plugin-action),
 which attests them and sends them to the registry with the workflow's
-GitHub OIDC token: there is no secret to set up. A version is published
-once; publish a fix as a new version (a re-run of a published version skips
-it).
-
-Users then install it for every project with
-`celesta plugin install --global <id>`.
-
-To build for fewer or more targets, change `PLUGIN_TARGETS` and the build
-job's `matrix` in `publish.yml` together: the publish job checks that every
-target in `PLUGIN_TARGETS` was built.
+GitHub OIDC token. A version is published once; publish a fix as a new
+version.
 
 ## Moving to a new Celesta release
 
 A plugin works with the Celesta versions its `celesta` range names, and
 Celesta skips one whose range leaves it out. Before 1.0 a range covers one
-minor release (`>=0.12.0, <0.13.0`). For the next one, raise the
+minor release (`>=0.12.1, <0.13.0`). For the next one, raise the
 `celesta-*` crates in `Cargo.toml`, the `@celesta.studio/*` packages in
 `package.json`, and the range in `plugin.json` together (`pnpm build`
 fails until the range covers both), run `cargo update`, `pnpm install`,
-the tests, and `pnpm build`, and publish a new version. Features
-Celesta adds in a release, such as placing a plugin's scene in a shared 3D
-space (`<Scene3D>`), are in its crates from that release on.
+the tests, and `pnpm build`, and publish a new version.
 
 ## License
 
 MIT OR Apache-2.0, at your option. See [LICENSE-MIT](LICENSE-MIT) and
-[LICENSE-APACHE](LICENSE-APACHE).
+[LICENSE-APACHE](LICENSE-APACHE). Code ported from
+[UniVRM](https://github.com/vrm-c/UniVRM) (MIT) carries UniVRM's notice.
