@@ -185,16 +185,16 @@ tag `v<version>` is pushed. The registry accepts it once
 `celesta-studio.vrm` is registered on the registry's website to this
 repository and `.github/workflows/publish.yml` (Trusted Publishing, under
 the `celesta-studio` publisher); until then a tag fails with a 403 after the
-builds. The first release can be 0.12.1: the registry has no version of
-`celesta-studio.vrm` yet.
+builds. Its versions are its own, apart from Celesta's: the first is
+0.1.0. The Celesta versions it works with are its `celesta` range.
 
 1. Set the same version in `plugin.json`, `Cargo.toml`, and `package.json`
    (`pnpm build` checks `plugin.json` against `Cargo.toml`), commit, and
    push a matching tag:
 
    ```sh
-   git tag v0.12.1
-   git push origin v0.12.1
+   git tag v0.1.0
+   git push origin v0.1.0
    ```
 
 The workflow checks the tag against the three versions, builds the plugin

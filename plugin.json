@@ -1,6 +1,6 @@
 {
   "id": "celesta-studio.vrm",
-  "version": "0.12.1",
+  "version": "0.1.0",
   "celesta": ">=0.12.1, <0.13.0",
   "description": "Draws VRM 1.0 avatars as 3D scenes, with MToon, expressions, look-at, VRMA motions, bone tracks, and spring bones.",
   "homepage": "https://github.com/celesta-studio/celesta-plugin-vrm",

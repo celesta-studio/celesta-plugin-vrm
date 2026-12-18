@@ -16,8 +16,10 @@ id under the `celesta-studio` publisher, as `celesta-studio.mmd` and
 - README.md, the skill, the demos, and the tests' tsconfig use the new
   names. The skill's description still matches the old import, so an agent
   finds it in a project that has not moved.
-- The version stays 0.12.1. The registry has no version of the new id, so
-  the first tag can be `v0.12.1`.
+- Its versions start again at 0.1.0 (tag `v0.1.0`): under a new id, and
+  released apart from Celesta, it has no reason to follow Celesta's
+  version. The `celesta` range (`>=0.12.1, <0.13.0`) says which Celesta
+  versions it works with.
 
 The older notes in this folder keep `vrm`: they describe the plugin as it
 was in Celesta's repository.
