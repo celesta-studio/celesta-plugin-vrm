@@ -91,7 +91,7 @@ jobs:
           toolchain: stable
       - uses: Swatinem/rust-cache@v2.9.3
       # Node.js and pnpm as mise.toml pins them.
-      - uses: jdx/mise-action@v5.6.0
+      - uses: jdx/mise-action@v5.6.2
         with:
           version: 2026.12.12
       - run: pnpm install --frozen-lockfile
