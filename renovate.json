@@ -13,22 +13,6 @@
   "dependencyDashboard": {
     "osvVulnerabilitySummary": "unresolved"
   },
-  "customManagers": [
-    {
-      "description": "The mise that jdx/mise-action installs: an input of the action, not a version of it.",
-      "customType": "regex",
-      "managerFilePatterns": [
-        "/^\\.github/workflows/[^/]+\\.yml$/"
-      ],
-      "matchStrings": [
-        "uses: jdx/mise-action@[^\\n]+\\n\\s+with:\\n\\s+version: (?<currentValue>\\d+\\.\\d+\\.\\d+)"
-      ],
-      "depNameTemplate": "mise",
-      "packageNameTemplate": "jdx/mise",
-      "datasourceTemplate": "github-releases",
-      "extractVersionTemplate": "^v(?<version>\\d+\\.\\d+\\.\\d+)$"
-    }
-  ],
   "ignorePaths": [
     "**/node_modules/**"
   ],
