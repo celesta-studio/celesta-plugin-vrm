@@ -80,7 +80,7 @@ jobs:
           toolchain: stable
       # Node.js and pnpm as mise.toml pins them, for
       # @celesta.studio/plugin-build.
-      - uses: jdx/mise-action@v5.6.0
+      - uses: jdx/mise-action@v5.6.2
         with:
           version: 2026.12.12
       - run: pnpm install --frozen-lockfile
