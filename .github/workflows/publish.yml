@@ -82,7 +82,7 @@ jobs:
       # @celesta.studio/plugin-build.
       - uses: jdx/mise-action@v5.6.0
         with:
-          version: 2026.12.12
+          version: 2026.12.14
       - run: pnpm install --frozen-lockfile
       # dist/archives/<plugin id>/<target>.zip. Every target's manifest names
       # every target's program, so the archives carry the same manifest.
