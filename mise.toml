@@ -2,5 +2,5 @@
 # (`pnpm build`) and the component module's tests (`pnpm test`).
 # Rust comes from rustup (https://rustup.rs).
 [tools]
-node = "26.13.0"
+node = "26.15.1"
 pnpm = "12.29.0"
