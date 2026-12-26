@@ -93,7 +93,7 @@ jobs:
       # Node.js and pnpm as mise.toml pins them.
       - uses: jdx/mise-action@v5.6.0
         with:
-          version: 2026.12.12
+          version: 2026.12.19
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
       # @celesta.studio/plugin-build checks that plugin.json's version is
