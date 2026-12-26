@@ -208,12 +208,21 @@ version.
 ## Moving to a new Celesta release
 
 A plugin works with the Celesta versions its `celesta` range names, and
-Celesta skips one whose range leaves it out. Before 1.0 a range covers one
-minor release (`>=0.12.1, <0.13.0`). For the next one, raise the
-`celesta-*` crates in `Cargo.toml`, the `@celesta.studio/*` packages in
-`package.json`, and the range in `plugin.json` together (`pnpm build`
-fails until the range covers both), run `cargo update`, `pnpm install`,
-the tests, and `pnpm build`, and publish a new version.
+Celesta skips one whose range leaves it out. The range is
+`>=0.12.1, <0.14.0`: Celesta 0.12 from 0.12.1, and 0.13 with its
+pre-releases, but no 0.14 pre-release. (Celesta places a pre-release by
+version order, but `<0.14.0` leaves out 0.14.0's own.)
+`tests/plugin_json.rs` checks this.
+
+The upper bound goes one minor release past the crates the plugin is built
+with, so that the plugin still loads in that release's first alpha. Before
+moving it, run the tests against Celesta's `main` (see
+[Develop](#develop)), then change the range in `plugin.json` and that test,
+and publish a new version. Once the new Celesta is released, raise the
+`celesta-*` crates in `Cargo.toml` and the `@celesta.studio/*` packages in
+`package.json` together (`pnpm build` fails if the range leaves either
+out), run `cargo update`, `pnpm install`, the tests, and `pnpm build`, and
+publish a new version.
 
 ## License
 

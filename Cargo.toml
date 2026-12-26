@@ -71,6 +71,8 @@ celesta-gpu-renderer = "0.12.1"
 celesta-plugin-host = "0.12.1"
 celesta-plugin-vrm = { path = ".", features = ["synthetic"] }
 libtest-mimic = "0.8.2"
+# Reads plugin.json's `celesta` range (tests/plugin_json.rs).
+semver = "1.0.28"
 tempfile = "3.27.0"
 
 [profile.release]
